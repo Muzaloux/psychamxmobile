@@ -18,37 +18,61 @@ class FloatingInsightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final card = Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? AppColors.lightCream.withValues(alpha: 0.86),
+        color: color ??
+            (dark
+                ? AppColors.darkSurface.withValues(alpha: 0.92)
+                : AppColors.lightCream.withValues(alpha: 0.86)),
         borderRadius: BorderRadius.circular(34),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.92), width: 1.3),
+        border: Border.all(
+            color: dark
+                ? AppColors.darkDivider
+                : Colors.white.withValues(alpha: 0.92),
+            width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: AppColors.deepGreen.withValues(alpha: 0.08),
+            color: (dark ? Colors.black : AppColors.deepGreen)
+                .withValues(alpha: dark ? 0.22 : 0.08),
             blurRadius: 34,
             offset: const Offset(0, 20),
           ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.58),
-            blurRadius: 12,
-            offset: const Offset(-4, -6),
-          ),
+          if (!dark)
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.58),
+              blurRadius: 12,
+              offset: const Offset(-4, -6),
+            ),
         ],
       ),
       child: child,
     );
 
-    if (onTap == null) return card;
+    final animatedCard = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+              offset: Offset(0, (1 - value) * 10), child: child),
+        );
+      },
+      child: card,
+    );
+
+    if (onTap == null) return animatedCard;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(30),
-        child: card,
+        child: animatedCard,
       ),
     );
   }

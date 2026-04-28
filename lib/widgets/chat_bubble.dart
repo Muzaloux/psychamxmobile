@@ -14,12 +14,14 @@ class ChatBubble extends StatelessWidget {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: isUser ? AppColors.ink : Colors.white.withValues(alpha: 0.84),
-          border: Border.all(color: isUser ? Colors.transparent : AppColors.line),
+          border:
+              Border.all(color: isUser ? Colors.transparent : AppColors.line),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(20),
             topRight: const Radius.circular(20),
@@ -29,7 +31,10 @@ class ChatBubble extends StatelessWidget {
         ),
         child: Text(
           message.text,
-          style: TextStyle(color: isUser ? AppColors.softCream : AppColors.ink, height: 1.35, fontWeight: FontWeight.w600),
+          style: TextStyle(
+              color: isUser ? AppColors.softCream : AppColors.ink,
+              height: 1.35,
+              fontWeight: FontWeight.w600),
         ),
       ),
     );

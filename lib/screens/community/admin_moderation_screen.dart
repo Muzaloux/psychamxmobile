@@ -9,6 +9,7 @@ import '../../models/user_moderation.dart';
 import '../../providers/community_provider.dart';
 import '../../widgets/floating_insight_card.dart';
 import '../../widgets/gradient_scaffold.dart';
+import '../../widgets/psycham_back_button.dart';
 import '../../widgets/wellness_icon_tile.dart';
 
 class AdminModerationScreen extends StatelessWidget {
@@ -19,7 +20,10 @@ class AdminModerationScreen extends StatelessWidget {
     final community = context.watch<CommunityProvider>();
 
     return GradientScaffold(
-      appBar: AppBar(title: const Text('Admin Moderation')),
+      appBar: AppBar(
+        title: const Text('Admin Moderation'),
+        leading: const PsychamBackButton(fallbackLocation: '/community'),
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 12, 22, 34),
         children: [
@@ -36,7 +40,10 @@ class AdminModerationScreen extends StatelessWidget {
           const SizedBox(height: 10),
           const Text(
             'Admin-only view for reports, flagged posts, strike counts, bans, and content removal.',
-            style: TextStyle(color: AppColors.textMuted, height: 1.45, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: AppColors.textMuted,
+                height: 1.45,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 22),
           _MetricRow(
@@ -45,10 +52,12 @@ class AdminModerationScreen extends StatelessWidget {
             users: community.moderationUsers.length,
           ),
           const SizedBox(height: 22),
-          const Text('Flagged posts', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          const Text('Flagged posts',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           if (community.flaggedPosts.isEmpty)
-            const FloatingInsightCard(child: Text('No flagged posts waiting right now.'))
+            const FloatingInsightCard(
+                child: Text('No flagged posts waiting right now.'))
           else
             ...community.flaggedPosts.map(
               (post) => Padding(
@@ -57,7 +66,8 @@ class AdminModerationScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 18),
-          const Text('User moderation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          const Text('User moderation',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           ...community.moderationUsers.map(
             (user) => Padding(
@@ -66,7 +76,8 @@ class AdminModerationScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const Text('Reports', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          const Text('Reports',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           if (community.reports.isEmpty)
             const FloatingInsightCard(child: Text('No community reports yet.'))
@@ -89,7 +100,8 @@ class AdminModerationScreen extends StatelessWidget {
 }
 
 class _MetricRow extends StatelessWidget {
-  const _MetricRow({required this.flagged, required this.reports, required this.users});
+  const _MetricRow(
+      {required this.flagged, required this.reports, required this.users});
 
   final int flagged;
   final int reports;
@@ -99,11 +111,16 @@ class _MetricRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: _Metric(label: 'Flagged', value: flagged, icon: AppIcons.warning)),
+        Expanded(
+            child: _Metric(
+                label: 'Flagged', value: flagged, icon: AppIcons.warning)),
         const SizedBox(width: 10),
-        Expanded(child: _Metric(label: 'Reports', value: reports, icon: AppIcons.report)),
+        Expanded(
+            child: _Metric(
+                label: 'Reports', value: reports, icon: AppIcons.report)),
         const SizedBox(width: 10),
-        Expanded(child: _Metric(label: 'Users', value: users, icon: AppIcons.users)),
+        Expanded(
+            child: _Metric(label: 'Users', value: users, icon: AppIcons.users)),
       ],
     );
   }
@@ -122,10 +139,26 @@ class _Metric extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Column(
         children: [
-          WellnessIconTile(icon: icon, size: 42, iconSize: 22),
+          WellnessIconTile(
+            icon: icon,
+            size: 42,
+            iconSize: 22,
+            tooltip: '$label moderation count',
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(
+                      '$label currently has $value item${value == 1 ? '' : 's'}.')),
+            ),
+          ),
           const SizedBox(height: 8),
-          Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w800)),
+          Text('$value',
+              style:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Text(label,
+              style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800)),
         ],
       ),
     );
@@ -144,11 +177,15 @@ class _FlaggedPostCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Account: ${post.userId}', style: const TextStyle(color: AppColors.crisisRed, fontWeight: FontWeight.w900)),
+          Text('Account: ${post.userId}',
+              style: const TextStyle(
+                  color: AppColors.crisisRed, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          Text(post.content, style: const TextStyle(height: 1.4, fontWeight: FontWeight.w700)),
+          Text(post.content,
+              style: const TextStyle(height: 1.4, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          Text('Flagged words: ${post.flaggedWords.join(', ')}', style: const TextStyle(color: AppColors.textMuted)),
+          Text('Flagged words: ${post.flaggedWords.join(', ')}',
+              style: const TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -162,7 +199,8 @@ class _FlaggedPostCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => community.banUser(post.userId, 'Severe harmful content'),
+                  onPressed: () =>
+                      community.banUser(post.userId, 'Severe harmful content'),
                   icon: const Icon(AppIcons.blocked),
                   label: const Text('Ban'),
                 ),
@@ -186,16 +224,32 @@ class _UserModerationCard extends StatelessWidget {
     return FloatingInsightCard(
       child: Row(
         children: [
-          WellnessIconTile(icon: user.banned ? AppIcons.blocked : AppIcons.safety, size: 48, iconSize: 25),
+          WellnessIconTile(
+            icon: user.banned ? AppIcons.blocked : AppIcons.safety,
+            size: 48,
+            iconSize: 25,
+            tooltip: user.banned ? 'Banned user status' : 'Active user status',
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(user.banned
+                      ? 'This account is currently suspended.'
+                      : 'This account can still participate.')),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.email, style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(user.email,
+                    style: const TextStyle(fontWeight: FontWeight.w900)),
                 Text(
                   '${user.violationCount}/3 strikes${user.banned ? ' • banned' : ''}',
-                  style: TextStyle(color: user.banned ? AppColors.crisisRed : AppColors.textMuted, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                      color: user.banned
+                          ? AppColors.crisisRed
+                          : AppColors.textMuted,
+                      fontWeight: FontWeight.w800),
                 ),
               ],
             ),

@@ -21,7 +21,8 @@ class RoleSelectScreen extends StatelessWidget {
               IconButton(
                 tooltip: 'Back',
                 onPressed: () => context.go('/onboarding'),
-                icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.textLight),
+                icon: const Icon(Icons.arrow_back_ios_new,
+                    color: AppColors.textLight),
               ),
               const SizedBox(height: 28),
               Center(
@@ -36,7 +37,10 @@ class RoleSelectScreen extends StatelessWidget {
                     const SizedBox(width: 14),
                     Text(
                       'Choose your safe space',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w900),
                     ),
                   ],
                 ),
@@ -57,7 +61,8 @@ class RoleSelectScreen extends StatelessWidget {
               const SizedBox(height: 48),
               _RoleCard(
                 title: 'A quiet place to talk',
-                subtitle: 'Begin with reflection, mood support, and a calm AI companion.',
+                subtitle:
+                    'Begin with reflection, mood support, and a calm AI companion.',
                 onTap: () {
                   context.read<AuthProvider>().continueAsUser();
                   context.go('/home');
@@ -66,7 +71,8 @@ class RoleSelectScreen extends StatelessWidget {
               const SizedBox(height: 22),
               _RoleCard(
                 title: 'Professional support',
-                subtitle: 'Practitioner tools and verification will be connected soon.',
+                subtitle:
+                    'Practitioner tools and verification will be connected soon.',
                 onTap: () {
                   context.read<AuthProvider>().continueAsProfessional();
                 },
@@ -109,7 +115,8 @@ class _RoleCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 138, minWidth: double.infinity),
+          constraints:
+              const BoxConstraints(minHeight: 138, minWidth: double.infinity),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: Column(
@@ -118,13 +125,17 @@ class _RoleCard extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.textLight),
+                  style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textLight),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   subtitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textMuted, height: 1.35),
+                  style:
+                      const TextStyle(color: AppColors.textMuted, height: 1.35),
                 ),
               ],
             ),

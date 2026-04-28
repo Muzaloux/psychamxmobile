@@ -5,11 +5,12 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/mood_provider.dart';
-import '../../widgets/chat_support_card.dart';
+import '../../services/article_service.dart';
+import '../../widgets/article_image.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/floating_insight_card.dart';
 import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/mood_selector.dart';
-import '../../widgets/wellness_icon_tile.dart';
 import '../feed/mock_feed_posts.dart';
 
 class UserDashboardScreen extends StatelessWidget {
@@ -18,74 +19,59 @@ class UserDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mood = context.watch<MoodProvider>();
+    final article = const ArticleService().listArticles().first;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final mutedColor = dark ? AppColors.darkMutedText : AppColors.textMuted;
 
     return GradientScaffold(
       appBar: AppBar(
         toolbarHeight: 76,
-        title: Row(
+        title: const Row(
           children: [
-            Image.asset('assets/images/psycham_logo.png', width: 46, height: 46, fit: BoxFit.contain),
-            const SizedBox(width: 10),
-            const Text('PSYCHAM'),
+            BrandMark(width: 62, height: 62),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Mood check-in',
-            onPressed: () => context.go('/home/mood'),
-            icon: const Icon(AppIcons.care),
+            tooltip: 'Profile',
+            onPressed: () => context.go('/profile'),
+            icon: const Icon(Icons.person_rounded),
           ),
         ],
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 4, 22, 112),
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 172),
         children: [
           const Text(
             'How are you feeling today?',
-            style: TextStyle(fontSize: 38, height: 1.06, fontWeight: FontWeight.w900),
+            style: TextStyle(
+                fontSize: 38, height: 1.06, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'You do not need to have the right words. Start where you are.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 16, height: 1.5, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: mutedColor,
+                fontSize: 16,
+                height: 1.5,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 24),
-          ChatSupportCard(
-            onStartChat: () => context.go('/chat'),
-            onMoodCheck: () => context.go('/home/mood'),
-          ),
-          const SizedBox(height: 22),
-          const _IconSanctuaryStrip(),
+          const _HomeSupportCard(),
           const SizedBox(height: 22),
           FloatingInsightCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('A quick emotional check', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                const Text('A quick emotional check',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 12),
-                MoodSelector(selectedMood: mood.selectedMood, onSelected: mood.selectMood),
+                MoodSelector(
+                    selectedMood: mood.selectedMood,
+                    onSelected: mood.selectMood),
               ],
             ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-	                child: _TinyActionCard(
-	                  label: 'Breathe',
-	                  icon: AppIcons.breathe,
-	                  onTap: () => context.go('/chat'),
-	                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _TinyActionCard(
-                  label: 'Reflect',
-                  icon: AppIcons.reflect,
-                  onTap: () => context.go('/feed'),
-                ),
-              ),
-            ],
           ),
           const SizedBox(height: 18),
           FloatingInsightCard(
@@ -93,31 +79,112 @@ class UserDashboardScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Today’s gentle reflection', style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w800)),
+                Text('Today’s gentle reflection',
+                    style: TextStyle(
+                        color: mutedColor, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(
                   mockFeedPosts.first.title,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w900, height: 1.15),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Open when you want a quiet thought to sit with.',
-                  style: TextStyle(color: AppColors.textMuted, height: 1.4, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      color: mutedColor,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 18),
+          const Text(
+            'Something gentle to read',
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 12),
+          FloatingInsightCard(
+            onTap: () => context.go('/feed/articles/${article.id}'),
+            padding: EdgeInsets.zero,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(34),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ArticleImage(
+                    imageUrl: article.imageUrl,
+                    height: 150,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(34)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _HomeArticleTag(label: article.category),
+                            const SizedBox(width: 8),
+                            Text('Today',
+                                style: TextStyle(
+                                    color: mutedColor,
+                                    fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          article.title,
+                          style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              height: 1.1),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          article.description,
+                          style: TextStyle(
+                              color: mutedColor,
+                              height: 1.4,
+                              fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                context.go('/feed/articles/${article.id}'),
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: const Text('Read more'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
           FloatingInsightCard(
             onTap: () => context.go('/professionals'),
-            color: AppColors.panel,
+            color: dark ? AppColors.darkElevated : AppColors.panel,
             child: Row(
               children: [
                 Container(
                   width: 52,
                   height: 52,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.76), borderRadius: BorderRadius.circular(20)),
-                  child: const Icon(AppIcons.support, color: AppColors.deepGreen),
+                  decoration: BoxDecoration(
+                      color: dark
+                          ? AppColors.darkSurface
+                          : Colors.white.withValues(alpha: 0.76),
+                      borderRadius: BorderRadius.circular(20)),
+                  child: Icon(AppIcons.support,
+                      color: dark
+                          ? AppColors.darkPrimaryGreen
+                          : AppColors.deepGreen),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(
@@ -135,66 +202,107 @@ class UserDashboardScreen extends StatelessWidget {
   }
 }
 
-class _IconSanctuaryStrip extends StatelessWidget {
-  const _IconSanctuaryStrip();
+class _HomeSupportCard extends StatelessWidget {
+  const _HomeSupportCard();
 
   @override
   Widget build(BuildContext context) {
-    return const FloatingInsightCard(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return FloatingInsightCard(
+      color: AppColors.deepGreenText,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _MiniWellnessAction(icon: AppIcons.growth, label: 'Grow'),
-          _MiniWellnessAction(icon: AppIcons.care, label: 'Care'),
-          _MiniWellnessAction(icon: AppIcons.profile, label: 'Pause'),
-          _MiniWellnessAction(icon: AppIcons.safety, label: 'Safe'),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [AppColors.softYellow, AppColors.mistGreen]),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Icon(AppIcons.lotus, color: AppColors.deepGreen),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'I’m here with you.',
+                  style: TextStyle(
+                      color: AppColors.lightCream,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Hey… how has today felt for you?',
+            style: TextStyle(
+              color: Color(0xFFD7DDCF),
+              fontSize: 16,
+              height: 1.45,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  readOnly: true,
+                  style: const TextStyle(color: AppColors.lightCream),
+                  decoration: InputDecoration(
+                    hintText: 'Start where you are…',
+                    hintStyle: TextStyle(
+                        color: AppColors.lightCream.withValues(alpha: 0.62)),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.08),
+                  ),
+                  onTap: () => context.go('/chat'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconButton.filled(
+                tooltip: 'Continue',
+                style: IconButton.styleFrom(
+                    backgroundColor: AppColors.warmYellowExact,
+                    foregroundColor: AppColors.deepGreen),
+                onPressed: () => context.go('/chat'),
+                icon: const Icon(AppIcons.send),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _MiniWellnessAction extends StatelessWidget {
-  const _MiniWellnessAction({required this.icon, required this.label});
+class _HomeArticleTag extends StatelessWidget {
+  const _HomeArticleTag({required this.label});
 
-  final IconData icon;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        WellnessIconTile(icon: icon, size: 48, iconSize: 25, backgroundColor: AppColors.mintGreenExact),
-        const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: AppColors.deepGreenText, fontSize: 12, fontWeight: FontWeight.w900)),
-      ],
-    );
-  }
-}
-
-class _TinyActionCard extends StatelessWidget {
-  const _TinyActionCard({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return FloatingInsightCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-      child: Column(
-        children: [
-          WellnessIconTile(icon: icon, size: 54, iconSize: 29, backgroundColor: AppColors.lightCream),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
-        ],
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFFEAF7E8) : AppColors.mintGreenExact,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+            color: dark ? AppColors.darkPrimaryGreen : AppColors.softGreen),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+            color: Color(0xFF1E3A2F),
+            fontSize: 12,
+            fontWeight: FontWeight.w900),
       ),
     );
   }

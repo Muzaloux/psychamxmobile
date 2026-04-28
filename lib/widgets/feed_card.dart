@@ -31,7 +31,8 @@ class FeedCard extends StatelessWidget {
                 ),
               ),
               child: Center(
-                child: Icon(AppIcons.reflect, size: 46, color: Colors.white.withValues(alpha: 0.9)),
+                child: Icon(AppIcons.reflect,
+                    size: 46, color: Colors.white.withValues(alpha: 0.9)),
               ),
             ),
             Padding(
@@ -39,13 +40,23 @@ class FeedCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(post.category.toUpperCase(), style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(post.category.toUpperCase(),
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
-                  Text(post.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(post.title,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
-                  Text(post.description, style: Theme.of(context).textTheme.bodyMedium),
+                  Text(post.description,
+                      style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 10),
-                  Text(DateFormat('MMM d').format(post.createdAt), style: Theme.of(context).textTheme.bodySmall),
+                  Text(DateFormat('MMM d').format(post.createdAt),
+                      style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),

@@ -20,6 +20,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
@@ -39,9 +40,14 @@ class AppButton extends StatelessWidget {
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.primary,
-            side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.55)),
+            side: BorderSide(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.55)),
             padding: const EdgeInsets.symmetric(vertical: 15),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           child: child,
         ),
@@ -53,10 +59,15 @@ class AppButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: isDestructive ? Theme.of(context).colorScheme.error : AppColors.primary,
-          foregroundColor: isDestructive ? Colors.white : AppColors.forestBlack,
+          backgroundColor: isDestructive
+              ? Theme.of(context).colorScheme.error
+              : (dark ? AppColors.darkPrimaryGreen : AppColors.primary),
+          foregroundColor: isDestructive
+              ? Colors.white
+              : (dark ? AppColors.darkDeepBackground : AppColors.forestBlack),
           padding: const EdgeInsets.symmetric(vertical: 15),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         child: child,
       ),

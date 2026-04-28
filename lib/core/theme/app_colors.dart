@@ -12,6 +12,15 @@ class AppColors {
   static const deepGreenText = Color(0xFF1E2A22);
   static const mutedGray = Color(0xFF6B7280);
   static const crisisRed = Color(0xFFD66A5C);
+  static const darkDeepBackground = Color(0xFF0F1A14);
+  static const darkSurface = Color(0xFF17251D);
+  static const darkElevated = Color(0xFF203428);
+  static const darkPrimaryGreen = Color(0xFF8FCD72);
+  static const darkSoftLime = Color(0xFFB8E986);
+  static const darkCreamText = Color(0xFFF4F7EF);
+  static const darkMutedText = Color(0xFFAAB7AA);
+  static const darkDivider = Color(0xFF2D3D33);
+  static const darkCrisisRed = Color(0xFFE57373);
 
   static const softCream = lightCream;
   static const porcelain = lightCream;

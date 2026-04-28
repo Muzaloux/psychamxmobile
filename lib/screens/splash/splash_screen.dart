@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../providers/auth_provider.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/soft_gradient_background.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -13,17 +16,24 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _breath;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700))..repeat(reverse: true);
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1700))
+      ..repeat(reverse: true);
     _breath = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-    Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) context.go('/onboarding');
+    Timer(const Duration(milliseconds: 1600), () async {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      await auth.restoreSession();
+      if (!mounted) return;
+      context.go(auth.profile == null ? '/onboarding' : '/home');
     });
   }
 
@@ -41,7 +51,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         builder: (context, child) {
           return SoftGradientBackground(
             padding: const EdgeInsets.fromLTRB(28, 28, 28, 44),
-            child: Transform.scale(scale: 0.98 + (_breath.value * 0.035), child: child),
+            child: Transform.scale(
+                scale: 0.98 + (_breath.value * 0.035), child: child),
           );
         },
         child: Column(
@@ -61,27 +72,33 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   ),
                 ],
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Image.asset('assets/images/psycham_logo.png', filterQuality: FilterQuality.high),
+              child: const Padding(
+                padding: EdgeInsets.all(18),
+                child: BrandMark(width: 152, height: 152),
               ),
             ),
             const SizedBox(height: 28),
             const Text(
               'PSYCHAM',
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 0),
+              style: TextStyle(
+                  fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 0),
             ),
             const SizedBox(height: 10),
             const Text(
               'A safe place to breathe, reflect, and feel held.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 16, height: 1.45, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 16,
+                  height: 1.45,
+                  fontWeight: FontWeight.w700),
             ),
             const Spacer(),
             const SizedBox(
               width: 34,
               height: 34,
-              child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.deepGreen),
+              child: CircularProgressIndicator(
+                  strokeWidth: 3, color: AppColors.deepGreen),
             ),
           ],
         ),

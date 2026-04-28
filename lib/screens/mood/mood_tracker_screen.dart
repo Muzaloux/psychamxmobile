@@ -9,7 +9,7 @@ import '../../widgets/app_primary_button.dart';
 import '../../widgets/floating_insight_card.dart';
 import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/mood_selector.dart';
-import '../../widgets/wellness_icon_tile.dart';
+import '../../widgets/psycham_back_button.dart';
 
 class MoodTrackerScreen extends StatelessWidget {
   const MoodTrackerScreen({super.key});
@@ -20,35 +20,34 @@ class MoodTrackerScreen extends StatelessWidget {
     final selected = mood.selectedMood;
 
     return GradientScaffold(
-      appBar: AppBar(title: const Text('Mood check-in')),
+      appBar: AppBar(
+        title: const Text('Mood check-in'),
+        leading: const PsychamBackButton(fallbackLocation: '/home'),
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 108),
         children: [
           const Text(
             'How does your heart feel right now?',
-            style: TextStyle(fontSize: 36, height: 1.08, fontWeight: FontWeight.w900),
+            style: TextStyle(
+                fontSize: 36, height: 1.08, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 12),
           const Text(
             'No judgment. Naming it is already a gentle step.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 16, height: 1.45, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 16,
+                height: 1.45,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 24),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              WellnessIconTile(icon: AppIcons.goodMood, size: 56, iconSize: 29),
-              WellnessIconTile(icon: AppIcons.calm, size: 56, iconSize: 29),
-              WellnessIconTile(icon: AppIcons.heavy, size: 56, iconSize: 29),
-              WellnessIconTile(icon: AppIcons.breathe, size: 56, iconSize: 29),
-            ],
-          ),
-          const SizedBox(height: 18),
           FloatingInsightCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MoodSelector(selectedMood: selected, onSelected: mood.selectMood),
+                MoodSelector(
+                    selectedMood: selected, onSelected: mood.selectMood),
                 const SizedBox(height: 22),
                 Container(
                   width: double.infinity,
@@ -61,40 +60,55 @@ class MoodTrackerScreen extends StatelessWidget {
                     selected == null
                         ? 'Choose what feels closest. You do not have to explain it yet.'
                         : 'Thank you for checking in. Right now feels $selected, and we can move gently from here.',
-                    style: const TextStyle(fontSize: 16, height: 1.45, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                        fontSize: 16,
+                        height: 1.45,
+                        fontWeight: FontWeight.w800),
                   ),
                 ),
                 const SizedBox(height: 18),
-                AppPrimaryButton(label: 'Save this feeling', onPressed: selected == null ? null : () {}),
+                AppPrimaryButton(
+                    label: 'Save this feeling',
+                    onPressed: selected == null ? null : () {}),
               ],
             ),
           ),
           const SizedBox(height: 24),
-          const Text('Recent emotional weather', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+          const Text('Recent emotional weather',
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           ...mood.history.map(
             (entry) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: FloatingInsightCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
                   children: [
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(color: AppColors.paleMint, borderRadius: BorderRadius.circular(16)),
-                      child: const Icon(AppIcons.care, color: AppColors.deepGreen),
+                      decoration: BoxDecoration(
+                          color: AppColors.paleMint,
+                          borderRadius: BorderRadius.circular(16)),
+                      child:
+                          const Icon(AppIcons.care, color: AppColors.deepGreen),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(entry.mood, style: const TextStyle(fontWeight: FontWeight.w900)),
+                          Text(entry.mood,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w900)),
                           const SizedBox(height: 3),
                           Text(
                             DateFormat('MMM d, h:mm a').format(entry.createdAt),
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),

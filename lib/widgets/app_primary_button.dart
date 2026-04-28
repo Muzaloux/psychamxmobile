@@ -18,15 +18,23 @@ class AppPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
+    final background = dark
+        ? (isDarkTheme ? AppColors.darkElevated : AppColors.ink)
+        : (isDarkTheme ? AppColors.darkPrimaryGreen : AppColors.primary);
+    final foreground = dark
+        ? AppColors.softCream
+        : (isDarkTheme ? AppColors.darkDeepBackground : AppColors.ink);
     return SizedBox(
       width: double.infinity,
       height: 58,
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: dark ? AppColors.ink : AppColors.primary,
-          foregroundColor: dark ? AppColors.softCream : AppColors.ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: background,
+          foregroundColor: foreground,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -40,7 +48,8 @@ class AppPrimaryButton extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
               ),
             ),
           ],

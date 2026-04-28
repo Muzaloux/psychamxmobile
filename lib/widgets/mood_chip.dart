@@ -27,9 +27,11 @@ class MoodChip extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: selected ? AppColors.ink : Colors.white.withValues(alpha: 0.72),
+            color:
+                selected ? AppColors.ink : Colors.white.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: selected ? AppColors.ink : AppColors.line),
+            border:
+                Border.all(color: selected ? AppColors.ink : AppColors.line),
             boxShadow: selected
                 ? [
                     BoxShadow(
@@ -43,7 +45,9 @@ class MoodChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 20, color: selected ? AppColors.softCream : AppColors.deepGreen),
+              Icon(icon,
+                  size: 20,
+                  color: selected ? AppColors.softCream : AppColors.deepGreen),
               const SizedBox(width: 8),
               Text(
                 label,

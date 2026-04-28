@@ -24,13 +24,15 @@ class ChatSupportCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Align(
+          Align(
             alignment: Alignment.centerRight,
             child: WellnessIconTile(
-              icon: AppIcons.chat,
+              icon: AppIcons.lotus,
               size: 88,
               iconSize: 46,
               backgroundColor: AppColors.warmYellowExact,
+              tooltip: 'Start AI support chat',
+              onTap: onStartChat,
             ),
           ),
           const SizedBox(height: 6),
@@ -46,16 +48,23 @@ class ChatSupportCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Text(
             'PSYCHAM can listen with you first. You can speak slowly, privately, and only as much as you want.',
-            style: TextStyle(color: Color(0xFFD7DDCF), height: 1.55, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: Color(0xFFD7DDCF),
+                height: 1.55,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 22),
-          AppPrimaryButton(label: "I'm here. Let's talk.", icon: AppIcons.care, onPressed: onStartChat),
+          AppPrimaryButton(
+              label: "I'm here. Let's talk.",
+              icon: AppIcons.care,
+              onPressed: onStartChat),
           const SizedBox(height: 12),
           TextButton(
             onPressed: onMoodCheck,
             child: const Text(
               'Check in with my mood first',
-              style: TextStyle(color: AppColors.mistGreen, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                  color: AppColors.mistGreen, fontWeight: FontWeight.w900),
             ),
           ),
         ],

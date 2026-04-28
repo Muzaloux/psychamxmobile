@@ -9,12 +9,14 @@ import '../screens/chat/ai_chat_screen.dart';
 import '../screens/community/admin_moderation_screen.dart';
 import '../screens/community/community_screen.dart';
 import '../screens/dashboard/user_dashboard_screen.dart';
+import '../screens/feed/article_detail_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/mood/mood_tracker_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/professionals/professional_profile_screen.dart';
 import '../screens/professionals/professionals_screen.dart';
 import '../screens/role/role_select_screen.dart';
+import '../screens/profile/profile_screen.dart';
 import '../screens/sessions/my_sessions_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../widgets/bottom_nav_shell.dart';
@@ -31,12 +33,16 @@ final appRouter = GoRouter(
   initialLocation: '/splash',
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
-    GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingScreen()),
+    GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
-    GoRoute(path: '/role', builder: (context, state) => const RoleSelectScreen()),
+    GoRoute(
+        path: '/role', builder: (context, state) => const RoleSelectScreen()),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => BottomNavShell(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) =>
+          BottomNavShell(navigationShell: navigationShell),
       branches: [
         StatefulShellBranch(
           navigatorKey: _shellNavigatorHomeKey,
@@ -45,19 +51,41 @@ final appRouter = GoRouter(
               path: '/home',
               builder: (context, state) => const UserDashboardScreen(),
               routes: [
-                GoRoute(path: 'mood', builder: (context, state) => const MoodTrackerScreen()),
-                GoRoute(path: 'community', builder: (context, state) => const CommunityScreen()),
+                GoRoute(
+                    path: 'mood',
+                    builder: (context, state) => const MoodTrackerScreen()),
+                GoRoute(
+                    path: 'community',
+                    builder: (context, state) => const CommunityScreen()),
               ],
             ),
           ],
         ),
         StatefulShellBranch(
           navigatorKey: _shellNavigatorChatKey,
-          routes: [GoRoute(path: '/chat', builder: (context, state) => const AiChatScreen())],
+          routes: [
+            GoRoute(
+                path: '/community',
+                builder: (context, state) => const CommunityScreen())
+          ],
         ),
         StatefulShellBranch(
           navigatorKey: _shellNavigatorFeedKey,
-          routes: [GoRoute(path: '/feed', builder: (context, state) => const FeedScreen())],
+          routes: [
+            GoRoute(
+              path: '/feed',
+              builder: (context, state) => const FeedScreen(),
+              routes: [
+                GoRoute(
+                  path: 'articles/:id',
+                  pageBuilder: (context, state) => _softPage(
+                    state,
+                    ArticleDetailScreen(id: state.pathParameters['id']!),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         StatefulShellBranch(
           navigatorKey: _shellNavigatorProsKey,
@@ -68,12 +96,18 @@ final appRouter = GoRouter(
               routes: [
                 GoRoute(
                   path: ':id',
-                  builder: (context, state) => ProfessionalProfileScreen(id: state.pathParameters['id']!),
+                  pageBuilder: (context, state) => _softPage(
+                    state,
+                    ProfessionalProfileScreen(id: state.pathParameters['id']!),
+                  ),
                   routes: [
                     GoRoute(
                       path: 'book',
                       parentNavigatorKey: _rootNavigatorKey,
-                      builder: (context, state) => BookingScreen(id: state.pathParameters['id']!),
+                      pageBuilder: (context, state) => _softPage(
+                        state,
+                        BookingScreen(id: state.pathParameters['id']!),
+                      ),
                     ),
                   ],
                 ),
@@ -83,19 +117,64 @@ final appRouter = GoRouter(
         ),
         StatefulShellBranch(
           navigatorKey: _shellNavigatorSessionsKey,
-          routes: [GoRoute(path: '/sessions', builder: (context, state) => const MySessionsScreen())],
+          routes: [
+            GoRoute(
+                path: '/sessions',
+                builder: (context, state) => const MySessionsScreen())
+          ],
         ),
       ],
     ),
     GoRoute(
+      path: '/profile',
+      parentNavigatorKey: _rootNavigatorKey,
+      pageBuilder: (context, state) => _softPage(state, const ProfileScreen()),
+    ),
+    GoRoute(
+      path: '/chat',
+      parentNavigatorKey: _rootNavigatorKey,
+      pageBuilder: (context, state) => _softPage(state, const AiChatScreen()),
+    ),
+    GoRoute(
       path: '/booking-confirmation',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const BookingConfirmationScreen(),
+      pageBuilder: (context, state) =>
+          _softPage(state, const BookingConfirmationScreen()),
     ),
     GoRoute(
       path: '/admin/community-moderation',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const AdminModerationScreen(),
+      pageBuilder: (context, state) =>
+          _softPage(state, const AdminModerationScreen()),
     ),
   ],
 );
+
+CustomTransitionPage<void> _softPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 360),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.035),
+            end: Offset.zero,
+          ).animate(curved),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.992, end: 1).animate(curved),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
