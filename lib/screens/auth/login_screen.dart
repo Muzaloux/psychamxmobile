@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_icons.dart';
 import '../../core/theme/app_colors.dart';
@@ -12,14 +13,16 @@ import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/wellness_icon_tile.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.role = UserRole.user});
+
+  final UserRole role;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController(text: 'demo@psycham.app');
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   String? _error;
 
@@ -32,6 +35,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isProfessional = widget.role == UserRole.professional;
+    final title = isProfessional ? 'Professional Login' : 'Welcome back';
+    final subtitle = isProfessional
+        ? 'Sign in to manage your sessions and clients.'
+        : 'Sign in to continue your wellness journey.';
+    final cardTitle =
+        isProfessional ? 'Trusted practitioner access' : 'Private login';
+    final signupText = isProfessional
+        ? 'Don’t have a professional account? Create one'
+        : 'Don’t have an account? Create account';
     return GradientScaffold(
       resizeForKeyboard: true,
       child: SafeArea(
@@ -58,15 +71,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Spacer(),
                         IconButton(
                           tooltip: 'Back',
-                          onPressed: () => context.go('/onboarding'),
+                          onPressed: () => context.go('/role'),
                           icon: const Icon(Icons.close_rounded),
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Welcome back\nto your safe space.',
-                      style: TextStyle(
+                    Text(
+                      title,
+                      style: const TextStyle(
                         color: AppColors.deepGreenText,
                         fontFamily: 'Georgia',
                         fontSize: 38,
@@ -75,9 +88,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Sign in gently. Your reflections and support space stay private.',
-                      style: TextStyle(
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 16,
                           height: 1.45,
@@ -91,7 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           Row(
                             children: [
                               WellnessIconTile(
-                                icon: AppIcons.safety,
+                                icon: isProfessional
+                                    ? AppIcons.verified
+                                    : AppIcons.safety,
                                 size: 48,
                                 iconSize: 25,
                                 tooltip: 'Private login note',
@@ -103,9 +118,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
-                                child: Text('Private login',
-                                    style: TextStyle(
+                              Expanded(
+                                child: Text(cardTitle,
+                                    style: const TextStyle(
                                         fontSize: 21,
                                         fontWeight: FontWeight.w900)),
                               ),
@@ -153,15 +168,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                     height: 1.35),
                               ),
                             ),
+                            if (_isProfessionalWebError(_error!)) ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: _openWebDashboard,
+                                icon: const Icon(Icons.open_in_new_rounded),
+                                label: const Text('Open Web Dashboard'),
+                              ),
+                            ],
                           ],
                           const SizedBox(height: 18),
                           Consumer<AuthProvider>(
                             builder: (context, auth, _) {
                               return AppPrimaryButton(
                                 label: auth.loading
-                                    ? 'Opening your space...'
-                                    : 'Enter safely',
-                                icon: AppIcons.safety,
+                                    ? 'Checking your account...'
+                                    : isProfessional
+                                        ? 'Professional Login'
+                                        : 'Login',
+                                icon: isProfessional
+                                    ? AppIcons.verified
+                                    : AppIcons.safety,
                                 onPressed: auth.loading ? null : _login,
                               );
                             },
@@ -172,8 +199,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 18),
                     Center(
                       child: TextButton(
-                        onPressed: () => context.go('/signup'),
-                        child: const Text('Create a private account'),
+                        onPressed: () => context.go(isProfessional
+                            ? '/auth/professional/signup'
+                            : '/auth/user/signup'),
+                        child: Text(signupText),
                       ),
                     ),
                   ],
@@ -194,7 +223,11 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     final auth = context.read<AuthProvider>();
-    final success = await auth.loginWithEmail(email, password: password);
+    final success = await auth.loginWithEmail(
+      email,
+      password: password,
+      selectedRole: widget.role,
+    );
     if (!mounted) return;
 
     if (!success) {
@@ -207,5 +240,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _error = null);
     context.go('/home');
+  }
+
+  bool _isProfessionalWebError(String message) {
+    return message.toLowerCase().contains('web dashboard') ||
+        message.toLowerCase().contains('professional account');
+  }
+
+  Future<void> _openWebDashboard() async {
+    final uri = Uri.parse('https://psychamx.vercel.app/professional/login');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }

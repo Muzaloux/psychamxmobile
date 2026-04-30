@@ -50,10 +50,8 @@ class SupabaseService {
     if (user == null) {
       throw const AuthException('Sign in failed. Please check your details.');
     }
-    final profile = await currentProfile();
-    if (profile == null) {
-      throw StateError('Profile was not found for this account.');
-    }
+    final profile =
+        await currentProfile() ?? await _createProfileForAuthUser(user);
     final moderation = await getUserModeration(user.id, email: profile.email);
     if (profile.isBanned || moderation.banned) {
       await _client.auth.signOut();
@@ -68,26 +66,116 @@ class SupabaseService {
     required String password,
     required AppUserRole role,
     String? fullName,
+    String? specialty,
+    String? phone,
+    String? location,
   }) async {
-    final response =
-        await _client.auth.signUp(email: email, password: password);
+    final response = await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: {
+        'role': role.name,
+        'email': email.toLowerCase(),
+        'fullName': fullName,
+        'name': fullName,
+        'phone': phone,
+        'field': specialty,
+        'profession': specialty,
+        'location': location,
+      },
+    );
     final user = response.user;
     if (user == null) {
       throw const AuthException(
           'Account created. Please confirm your email, then sign in.');
     }
-    await _client.from('profiles').upsert({
-      'id': user.id,
-      'email': email.toLowerCase(),
-      'full_name': fullName,
-      'role': role.name,
-    });
+    final profileRow = await _client
+        .from('profiles')
+        .upsert({
+          'id': user.id,
+          'email': email.toLowerCase(),
+          'full_name': fullName,
+          'role': role.name,
+          'phone': phone,
+          'is_verified': false,
+        })
+        .select()
+        .single();
+    if (role == AppUserRole.professional) {
+      await _client.from('professionals').upsert({
+        'user_id': user.id,
+        'full_name': fullName ?? email.split('@').first,
+        'specialty': specialty,
+        'profession': specialty,
+        'phone': phone,
+        'location': location,
+        'verified': false,
+        'price_xaf': 0,
+        'languages': <String>[],
+        'specialties': specialty == null || specialty.trim().isEmpty
+            ? <String>[]
+            : <String>[specialty.trim()],
+        'session_types': <String>['Chat Session', 'Voice Session'],
+        'availability': <String, dynamic>{'slots': <String>[]},
+      }, onConflict: 'user_id');
+    }
     await _client.from('user_moderation').upsert({
       'user_id': user.id,
       'violation_count': 0,
       'banned': false,
     });
-    return (await currentProfile())!;
+    return Profile.fromMap(profileRow);
+  }
+
+  Future<Profile> _createProfileForAuthUser(User user) async {
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    final role = AppUserRole.fromString(metadata['role'] as String?);
+    final fullName =
+        (metadata['fullName'] as String?) ?? (metadata['name'] as String?);
+    final phone = metadata['phone'] as String?;
+    final specialty =
+        (metadata['profession'] as String?) ?? (metadata['field'] as String?);
+    final location = metadata['location'] as String?;
+
+    final profileRow = await _client
+        .from('profiles')
+        .upsert({
+          'id': user.id,
+          'email': user.email ?? metadata['email'] ?? '',
+          'full_name': fullName,
+          'role': role.name,
+          'phone': phone,
+          'is_verified': false,
+        })
+        .select()
+        .single();
+
+    if (role == AppUserRole.professional) {
+      await _client.from('professionals').upsert({
+        'user_id': user.id,
+        'full_name': fullName ?? user.email ?? 'Professional',
+        'specialty': specialty ?? 'Professional',
+        'profession': specialty ?? 'Professional',
+        'phone': phone,
+        'location': location,
+        'verified': false,
+        'price_xaf': 0,
+        'languages': <String>[],
+        'specialties': specialty == null || specialty.trim().isEmpty
+            ? <String>[]
+            : <String>[specialty.trim()],
+        'session_types': <String>['Chat Session', 'Voice Session'],
+        'availability': <String, dynamic>{'slots': <String>[]},
+      }, onConflict: 'user_id');
+    }
+
+    await _client.from('user_moderation').upsert({
+      'user_id': user.id,
+      'violation_count': 0,
+      'banned': false,
+    });
+
+    return Profile.fromMap(profileRow);
   }
 
   Future<void> signOut() => _client.auth.signOut();

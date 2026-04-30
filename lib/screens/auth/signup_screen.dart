@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_icons.dart';
 import '../../core/theme/app_colors.dart';
@@ -12,7 +13,9 @@ import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/wellness_icon_tile.dart';
 
 class SignupScreen extends StatefulWidget {
-  const SignupScreen({super.key});
+  const SignupScreen({super.key, this.role = UserRole.user});
+
+  final UserRole role;
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -22,18 +25,36 @@ class _SignupScreenState extends State<SignupScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _specialtyController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _locationController = TextEditingController();
   String? _error;
+  String? _success;
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _specialtyController.dispose();
+    _phoneController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isProfessional = widget.role == UserRole.professional;
+    final title = isProfessional
+        ? 'Create professional\naccount.'
+        : 'Create a calm\nprivate space.';
+    final subtitle = isProfessional
+        ? 'Your account connects to verification and session management on the web dashboard.'
+        : 'Your account connects reflections, mood check-ins, sessions, and community safety.';
+    final loginRoute =
+        isProfessional ? '/auth/professional/login' : '/auth/user/login';
     return GradientScaffold(
       resizeForKeyboard: true,
       child: SafeArea(
@@ -60,15 +81,15 @@ class _SignupScreenState extends State<SignupScreen> {
                         const Spacer(),
                         IconButton(
                           tooltip: 'Back',
-                          onPressed: () => context.go('/onboarding'),
+                          onPressed: () => context.go('/role'),
                           icon: const Icon(Icons.close_rounded),
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Create a calm\nprivate space.',
-                      style: TextStyle(
+                    Text(
+                      title,
+                      style: const TextStyle(
                         color: AppColors.deepGreenText,
                         fontFamily: 'Georgia',
                         fontSize: 38,
@@ -77,9 +98,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Your account connects reflections, mood check-ins, sessions, and community safety.',
-                      style: TextStyle(
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 16,
                           height: 1.45,
@@ -123,10 +144,52 @@ class _SignupScreenState extends State<SignupScreen> {
                           TextField(
                             controller: _passwordController,
                             obscureText: true,
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                                 labelText: 'Password',
                                 prefixIcon: Icon(Icons.lock_outline_rounded)),
                           ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _confirmPasswordController,
+                            obscureText: true,
+                            textInputAction: isProfessional
+                                ? TextInputAction.next
+                                : TextInputAction.done,
+                            decoration: const InputDecoration(
+                                labelText: 'Confirm password',
+                                prefixIcon: Icon(Icons.lock_reset_rounded)),
+                          ),
+                          if (isProfessional) ...[
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _specialtyController,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Professional specialty',
+                                prefixIcon: Icon(AppIcons.support),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _phoneController,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Phone number',
+                                prefixIcon: Icon(Icons.phone_rounded),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _locationController,
+                              textInputAction: TextInputAction.done,
+                              decoration: const InputDecoration(
+                                labelText: 'Location',
+                                prefixIcon: Icon(Icons.place_rounded),
+                              ),
+                            ),
+                          ],
                           if (_error != null) ...[
                             const SizedBox(height: 12),
                             Text(_error!,
@@ -134,14 +197,43 @@ class _SignupScreenState extends State<SignupScreen> {
                                     color: AppColors.crisisRed,
                                     fontWeight: FontWeight.w800)),
                           ],
+                          if (_success != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Text(
+                                _success!,
+                                style: const TextStyle(
+                                  color: AppColors.deepGreenText,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _openWebDashboard,
+                              icon: const Icon(Icons.open_in_new_rounded),
+                              label: const Text('Open Web Dashboard'),
+                            ),
+                          ],
                           const SizedBox(height: 18),
                           Consumer<AuthProvider>(
                             builder: (context, auth, _) {
                               return AppPrimaryButton(
                                 label: auth.loading
                                     ? 'Creating your space...'
-                                    : 'Create account',
-                                icon: AppIcons.care,
+                                    : isProfessional
+                                        ? 'Create professional account'
+                                        : 'Create account',
+                                icon: isProfessional
+                                    ? AppIcons.verified
+                                    : AppIcons.care,
                                 onPressed: auth.loading ? null : _createAccount,
                               );
                             },
@@ -152,8 +244,10 @@ class _SignupScreenState extends State<SignupScreen> {
                     const SizedBox(height: 18),
                     Center(
                       child: TextButton(
-                        onPressed: () => context.go('/login'),
-                        child: const Text('I already have an account'),
+                        onPressed: () => context.go(loginRoute),
+                        child: Text(isProfessional
+                            ? 'I already have a professional account'
+                            : 'I already have an account'),
                       ),
                     ),
                   ],
@@ -169,19 +263,39 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _createAccount() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty || password.length < 6) {
+    final confirmPassword = _confirmPasswordController.text;
+    final isProfessional = widget.role == UserRole.professional;
+    final name = _nameController.text.trim();
+    final specialty = _specialtyController.text.trim();
+    final phone = _phoneController.text.trim();
+    final location = _locationController.text.trim();
+
+    if (!email.contains('@') || password.length < 6) {
       setState(() => _error =
           'Use a valid email and a password with at least 6 characters.');
+      return;
+    }
+    if (name.isEmpty) {
+      setState(() => _error = 'Please add your full name.');
+      return;
+    }
+    if (password != confirmPassword) {
+      setState(() => _error = 'Passwords do not match yet.');
+      return;
+    }
+    if (isProfessional && specialty.isEmpty) {
+      setState(() => _error = 'Please add your professional specialty.');
       return;
     }
     final auth = context.read<AuthProvider>();
     final success = await auth.signUp(
       email: email,
       password: password,
-      fullName: _nameController.text.trim().isEmpty
-          ? null
-          : _nameController.text.trim(),
-      role: UserRole.user,
+      fullName: name,
+      role: widget.role,
+      specialty: isProfessional ? specialty : null,
+      phone: phone.isEmpty ? null : phone,
+      location: isProfessional && location.isNotEmpty ? location : null,
     );
     if (!mounted) return;
     if (!success) {
@@ -189,6 +303,19 @@ class _SignupScreenState extends State<SignupScreen> {
           () => _error = auth.error ?? 'Could not create this account yet.');
       return;
     }
+    if (isProfessional) {
+      setState(() {
+        _error = null;
+        _success = auth.error ??
+            'Your professional account has been created. Please complete verification before appearing to users.';
+      });
+      return;
+    }
     context.go('/home');
+  }
+
+  Future<void> _openWebDashboard() async {
+    final uri = Uri.parse('https://psychamx.vercel.app/professional/login');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }

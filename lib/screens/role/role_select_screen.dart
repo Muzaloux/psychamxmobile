@@ -60,21 +60,22 @@ class RoleSelectScreen extends StatelessWidget {
               ),
               const SizedBox(height: 48),
               _RoleCard(
-                title: 'A quiet place to talk',
+                title: 'Continue as User',
                 subtitle:
-                    'Begin with reflection, mood support, and a calm AI companion.',
+                    'Begin with reflection, mood support, sessions, and a calm companion.',
                 onTap: () {
                   context.read<AuthProvider>().continueAsUser();
-                  context.go('/home');
+                  context.go('/auth/user/login');
                 },
               ),
               const SizedBox(height: 22),
               _RoleCard(
-                title: 'Professional support',
+                title: 'Continue as Professional',
                 subtitle:
-                    'Practitioner tools and verification will be connected soon.',
+                    'Sign in for practitioner access, verification, and session management.',
                 onTap: () {
                   context.read<AuthProvider>().continueAsProfessional();
+                  context.go('/auth/professional/login');
                 },
               ),
               const Spacer(),

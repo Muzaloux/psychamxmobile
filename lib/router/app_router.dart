@@ -20,6 +20,7 @@ import '../screens/profile/profile_screen.dart';
 import '../screens/sessions/my_sessions_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../widgets/bottom_nav_shell.dart';
+import '../providers/auth_provider.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorHomeKey = GlobalKey<NavigatorState>();
@@ -36,8 +37,32 @@ final appRouter = GoRouter(
     GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen()),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-    GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
+    GoRoute(
+      path: '/login',
+      redirect: (context, state) => '/auth/user/login',
+    ),
+    GoRoute(
+      path: '/signup',
+      redirect: (context, state) => '/auth/user/signup',
+    ),
+    GoRoute(
+      path: '/auth/user/login',
+      builder: (context, state) => const LoginScreen(role: UserRole.user),
+    ),
+    GoRoute(
+      path: '/auth/user/signup',
+      builder: (context, state) => const SignupScreen(role: UserRole.user),
+    ),
+    GoRoute(
+      path: '/auth/professional/login',
+      builder: (context, state) =>
+          const LoginScreen(role: UserRole.professional),
+    ),
+    GoRoute(
+      path: '/auth/professional/signup',
+      builder: (context, state) =>
+          const SignupScreen(role: UserRole.professional),
+    ),
     GoRoute(
         path: '/role', builder: (context, state) => const RoleSelectScreen()),
     StatefulShellRoute.indexedStack(

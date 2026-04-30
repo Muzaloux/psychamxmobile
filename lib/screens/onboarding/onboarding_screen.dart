@@ -38,7 +38,7 @@ class OnboardingScreen extends StatelessWidget {
                               width: 72, height: 72, fit: BoxFit.contain),
                           const Spacer(),
                           TextButton(
-                              onPressed: () => context.go('/login'),
+                              onPressed: () => context.go('/auth/user/login'),
                               child: const Text('Log in')),
                         ],
                       ),

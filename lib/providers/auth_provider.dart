@@ -42,12 +42,16 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void continueAsProfessional() {
-    _role = null;
-    _error = 'Please use the professional web dashboard.';
+    _role = UserRole.professional;
+    _error = null;
     notifyListeners();
   }
 
-  Future<bool> loginWithEmail(String email, {String? password}) async {
+  Future<bool> loginWithEmail(
+    String email, {
+    String? password,
+    UserRole selectedRole = UserRole.user,
+  }) async {
     final normalized = email.toLowerCase();
     if (isEmailBanned(normalized)) {
       _error =
@@ -60,14 +64,20 @@ class AuthProvider extends ChangeNotifier {
       return _runAuth(() async {
         final profile =
             await _supabase.signIn(email: normalized, password: password);
-        await _ensureMobileUser(profile);
+        await _ensureSelectedRole(profile, selectedRole);
         _setProfile(profile);
         return true;
       });
     }
 
+    if (selectedRole == UserRole.professional) {
+      _error = 'Professional accounts are managed on the web dashboard.';
+      notifyListeners();
+      return false;
+    }
+
     _email = normalized;
-    _role = UserRole.user;
+    _role = selectedRole;
     notifyListeners();
     return true;
   }
@@ -77,18 +87,19 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required UserRole role,
     String? fullName,
+    String? specialty,
+    String? phone,
+    String? location,
   }) async {
-    if (role != UserRole.user) {
-      _error = role == UserRole.admin
-          ? 'Please use the admin dashboard.'
-          : 'Please use the professional web dashboard.';
-      notifyListeners();
-      return false;
-    }
-
     if (!_supabase.isConfigured) {
+      if (role == UserRole.professional) {
+        _error =
+            'Connect Supabase before creating professional accounts, or use the web dashboard.';
+        notifyListeners();
+        return false;
+      }
       _email = email.toLowerCase();
-      _role = UserRole.user;
+      _role = role;
       notifyListeners();
       return true;
     }
@@ -98,9 +109,21 @@ class AuthProvider extends ChangeNotifier {
         email: email.toLowerCase(),
         password: password,
         fullName: fullName,
-        role: AppUserRole.user,
+        role: _toAppRole(role),
+        specialty: specialty,
+        phone: phone,
+        location: location,
       );
-      await _ensureMobileUser(profile);
+      if (role == UserRole.professional) {
+        await _supabase.signOut();
+        _profile = null;
+        _email = null;
+        _role = null;
+        _error =
+            'Your professional account has been created. Please complete verification on the web dashboard before appearing to users.';
+        return true;
+      }
+      await _ensureSelectedRole(profile, role);
       _setProfile(profile);
       return true;
     });
@@ -147,6 +170,11 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _ensureMobileUser(Profile profile) async {
+    await _ensureSelectedRole(profile, UserRole.user);
+  }
+
+  Future<void> _ensureSelectedRole(
+      Profile profile, UserRole selectedRole) async {
     final moderation =
         await _supabase.getUserModeration(profile.id, email: profile.email);
     if (profile.isBanned || moderation.banned) {
@@ -154,9 +182,40 @@ class AuthProvider extends ChangeNotifier {
       throw StateError(
           'Your account has been suspended due to repeated community safety violations.');
     }
+
+    if (selectedRole == UserRole.user &&
+        profile.role == AppUserRole.professional) {
+      if (_supabase.isConfigured) await _supabase.signOut();
+      throw StateError(
+          'This account is registered as a professional. Please use Professional Login.');
+    }
+    if (selectedRole == UserRole.user && profile.role == AppUserRole.admin) {
+      if (_supabase.isConfigured) await _supabase.signOut();
+      throw StateError('Please use the admin dashboard.');
+    }
+
+    if (selectedRole == UserRole.professional &&
+        profile.role == AppUserRole.user) {
+      if (_supabase.isConfigured) await _supabase.signOut();
+      throw StateError(
+          'This account is registered as a user. Please use User Login.');
+    }
+    if (selectedRole == UserRole.professional &&
+        profile.role == AppUserRole.professional) {
+      if (_supabase.isConfigured) await _supabase.signOut();
+      throw StateError(
+          'Professional accounts are managed on the web dashboard.');
+    }
+    if (selectedRole == UserRole.professional &&
+        profile.role == AppUserRole.admin) {
+      if (_supabase.isConfigured) await _supabase.signOut();
+      throw StateError('Please use the admin dashboard.');
+    }
+
     if (profile.role == AppUserRole.professional) {
       if (_supabase.isConfigured) await _supabase.signOut();
-      throw StateError('Please use the professional web dashboard.');
+      throw StateError(
+          'Professional accounts are managed on the web dashboard.');
     }
     if (profile.role == AppUserRole.admin) {
       if (_supabase.isConfigured) await _supabase.signOut();
@@ -191,6 +250,14 @@ class AuthProvider extends ChangeNotifier {
       AppUserRole.user => UserRole.user,
     };
     if (notify) notifyListeners();
+  }
+
+  AppUserRole _toAppRole(UserRole role) {
+    return switch (role) {
+      UserRole.professional => AppUserRole.professional,
+      UserRole.admin => AppUserRole.admin,
+      UserRole.user => AppUserRole.user,
+    };
   }
 
   String _cleanAuthError(Object error) {
