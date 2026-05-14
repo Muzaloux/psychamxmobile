@@ -25,6 +25,11 @@ class AppPrimaryButton extends StatelessWidget {
     final foreground = dark
         ? AppColors.softCream
         : (isDarkTheme ? AppColors.darkDeepBackground : AppColors.ink);
+    const labelStyle = TextStyle(
+      inherit: false,
+      fontSize: 16,
+      fontWeight: FontWeight.w900,
+    );
     return SizedBox(
       width: double.infinity,
       height: 58,
@@ -33,6 +38,7 @@ class AppPrimaryButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
+          textStyle: labelStyle,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         ),
@@ -48,8 +54,7 @@ class AppPrimaryButton extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                style: labelStyle.copyWith(color: foreground),
               ),
             ),
           ],

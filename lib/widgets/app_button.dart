@@ -21,6 +21,10 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    const labelStyle = TextStyle(
+      inherit: false,
+      fontWeight: FontWeight.w800,
+    );
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
@@ -29,7 +33,13 @@ class AppButton extends StatelessWidget {
           Icon(icon, size: 19),
           const SizedBox(width: 8),
         ],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: labelStyle,
+          ),
+        ),
       ],
     );
 
@@ -46,6 +56,7 @@ class AppButton extends StatelessWidget {
                     .primary
                     .withValues(alpha: 0.55)),
             padding: const EdgeInsets.symmetric(vertical: 15),
+            textStyle: labelStyle,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
@@ -66,6 +77,7 @@ class AppButton extends StatelessWidget {
               ? Colors.white
               : (dark ? AppColors.darkDeepBackground : AppColors.forestBlack),
           padding: const EdgeInsets.symmetric(vertical: 15),
+          textStyle: labelStyle,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),

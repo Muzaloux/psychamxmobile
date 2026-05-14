@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
@@ -31,13 +33,23 @@ class SupabaseService {
     return id;
   }
 
-  Future<Profile?> currentProfile() async {
+  Future<Profile?> currentProfile({bool createIfMissing = true}) async {
     final user = currentUser;
     if (user == null) return null;
     final row =
         await _client.from('profiles').select().eq('id', user.id).maybeSingle();
-    if (row == null) return null;
+    if (row == null) {
+      return createIfMissing ? _createProfileForAuthUser(user) : null;
+    }
     return Profile.fromMap(row);
+  }
+
+  Future<Profile> requireCurrentProfile() async {
+    final profile = await currentProfile();
+    if (profile == null) {
+      throw StateError('Please sign in before continuing.');
+    }
+    return profile;
   }
 
   Future<Profile> signIn({
@@ -89,42 +101,18 @@ class SupabaseService {
       throw const AuthException(
           'Account created. Please confirm your email, then sign in.');
     }
-    final profileRow = await _client
-        .from('profiles')
-        .upsert({
-          'id': user.id,
-          'email': email.toLowerCase(),
-          'full_name': fullName,
-          'role': role.name,
-          'phone': phone,
-          'is_verified': false,
-        })
-        .select()
-        .single();
-    if (role == AppUserRole.professional) {
-      await _client.from('professionals').upsert({
-        'user_id': user.id,
-        'full_name': fullName ?? email.split('@').first,
-        'specialty': specialty,
-        'profession': specialty,
-        'phone': phone,
-        'location': location,
-        'verified': false,
-        'price_xaf': 0,
-        'languages': <String>[],
-        'specialties': specialty == null || specialty.trim().isEmpty
-            ? <String>[]
-            : <String>[specialty.trim()],
-        'session_types': <String>['Chat Session', 'Voice Session'],
-        'availability': <String, dynamic>{'slots': <String>[]},
-      }, onConflict: 'user_id');
+
+    if (response.session == null && currentUser == null) {
+      throw const AuthException('Please confirm your email, then sign in.');
     }
-    await _client.from('user_moderation').upsert({
-      'user_id': user.id,
-      'violation_count': 0,
-      'banned': false,
-    });
-    return Profile.fromMap(profileRow);
+
+    try {
+      return await _createProfileForAuthUser(user);
+    } catch (_) {
+      final existing = await currentProfile(createIfMissing: false);
+      if (existing != null) return existing;
+      rethrow;
+    }
   }
 
   Future<Profile> _createProfileForAuthUser(User user) async {
@@ -180,6 +168,17 @@ class SupabaseService {
 
   Future<void> signOut() => _client.auth.signOut();
 
+  Future<void> sendPasswordResetEmail(String email) async {
+    await _client.auth.resetPasswordForEmail(
+      email,
+      redirectTo: SupabaseConfig.passwordResetRedirectUrl,
+    );
+  }
+
+  Future<void> updatePassword(String password) async {
+    await _client.auth.updateUser(UserAttributes(password: password));
+  }
+
   Future<List<Professional>> listVerifiedProfessionals({int limit = 40}) async {
     final rows = await _client
         .from('professionals')
@@ -210,7 +209,7 @@ class SupabaseService {
           'professional_id': professional.id,
           'session_date': selectedDate.toIso8601String().split('T').first,
           'session_time': timeSlot,
-          'session_type': sessionType,
+          'session_type': _sessionTypeForDatabase(sessionType),
           'price_xaf': professional.priceFcfa,
         })
         .select('*, professionals(*)')
@@ -235,7 +234,7 @@ class SupabaseService {
           'professional_id': professional.id,
           'session_date': selectedDate.toIso8601String().split('T').first,
           'session_time': timeSlot,
-          'session_type': sessionType,
+          'session_type': _sessionTypeForDatabase(sessionType),
           'price_xaf': professional.priceFcfa,
           'status': 'payment_pending',
           'payment_status': 'pending',
@@ -393,6 +392,32 @@ class SupabaseService {
     return CommunityPost.fromMap(row);
   }
 
+  Future<String> uploadCommunityImage(File file) async {
+    final extension = file.path.split('.').last.toLowerCase();
+    if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+      throw StateError('Please choose a JPG, PNG, or WEBP image.');
+    }
+    if (await file.length() > 5 * 1024 * 1024) {
+      throw StateError('Image must be less than 5MB.');
+    }
+    final path =
+        '$currentUserId/community-${DateTime.now().millisecondsSinceEpoch}.$extension';
+    await _client.storage.from('community-uploads').upload(
+          path,
+          file,
+          fileOptions: FileOptions(
+            upsert: true,
+            contentType: switch (extension) {
+              'jpg' || 'jpeg' => 'image/jpeg',
+              'png' => 'image/png',
+              'webp' => 'image/webp',
+              _ => 'application/octet-stream',
+            },
+          ),
+        );
+    return _client.storage.from('community-uploads').getPublicUrl(path);
+  }
+
   Future<UserModeration> getUserModeration(String userId,
       {String? email}) async {
     final row = await _client
@@ -519,5 +544,17 @@ class SupabaseService {
     await _client
         .from('profiles')
         .update({'is_banned': false}).eq('id', userId);
+  }
+
+  String _sessionTypeForDatabase(String value) {
+    final normalized = value.toLowerCase();
+    if (normalized.contains('video')) return 'video';
+    if (normalized.contains('voice') || normalized.contains('audio')) {
+      return 'audio';
+    }
+    if (normalized.contains('physical') || normalized.contains('in person')) {
+      return 'physical';
+    }
+    return 'chat';
   }
 }

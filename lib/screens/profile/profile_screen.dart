@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/app_icons.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
@@ -38,15 +39,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final profile = await _service.loadProfile();
+      final auth = context.read<AuthProvider>();
+      final ok = await auth.refreshProfile();
+      final profile = auth.profile;
+      if (!ok || profile == null) {
+        throw StateError(auth.error ?? 'Please sign in before continuing.');
+      }
       if (mounted) setState(() => _profile = profile);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -56,6 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final moods = context.watch<MoodProvider>().history;
     final sessions = context.watch<BookingProvider>().sessions.length;
+    final authProfile = context.watch<AuthProvider>().profile;
+    final profile = authProfile ?? _profile;
 
     return GradientScaffold(
       appBar: AppBar(
@@ -77,39 +91,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (_loading)
             const Center(child: CircularProgressIndicator())
           else if (_error != null)
-            Center(child: Text(_error!, textAlign: TextAlign.center))
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () {
+                        setState(() {
+                          _loading = true;
+                          _error = null;
+                        });
+                        _load();
+                      },
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (profile == null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'We couldn’t load this right now. Please try again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           else
             ListView(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 118),
               children: [
-                _ProfileHero(profile: _profile!, onEdit: _editProfile),
+                _ProfileHero(profile: profile, onEdit: _editProfile),
                 const SizedBox(height: 18),
                 FloatingInsightCard(
                   child: Column(
                     children: [
                       _InfoRow(
                           label: 'Email',
-                          value: _profile!.email,
+                          value: profile.email,
                           icon: Icons.alternate_email_rounded),
                       _InfoRow(
                           label: 'Phone',
-                          value: _profile!.phone ?? 'Not added yet',
+                          value: profile.phone == null || profile.phone!.isEmpty
+                              ? 'Not added yet'
+                              : profile.phone!,
                           icon: Icons.phone_rounded),
                       _InfoRow(
                         label: 'Verified',
-                        value: _profile!.isVerified
+                        value: profile.isVerified
                             ? 'Account verified'
                             : 'Not verified yet',
-                        icon: _profile!.isVerified
+                        icon: profile.isVerified
                             ? AppIcons.verified
                             : Icons.verified_outlined,
                       ),
                       _InfoRow(
                         label: 'Joined',
-                        value: _profile!.createdAt == null
+                        value: profile.createdAt == null
                             ? 'Recently'
                             : DateFormat('MMM d, yyyy')
-                                .format(_profile!.createdAt!),
+                                .format(profile.createdAt!),
                         icon: Icons.calendar_month_rounded,
                       ),
                     ],
@@ -135,7 +192,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           if (_drawerOpen)
             _ProfileDrawer(
-              profile: _profile,
+              profile: profile,
               onClose: () => setState(() => _drawerOpen = false),
               onEdit: () {
                 setState(() => _drawerOpen = false);
@@ -143,7 +200,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
               onVerified: () => _showInfo(
                   'Account Verified',
-                  _profile?.isVerified == true
+                  profile?.isVerified == true
                       ? 'Your account helps keep PSYCHAM safe.'
                       : 'Your account helps keep PSYCHAM safe.\n\nVerify Account'),
               onSettings: () => _showSettings(),
@@ -159,15 +216,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editProfile() async {
+    final profile = context.read<AuthProvider>().profile ?? _profile;
+    if (profile == null) return;
     final updated = await showModalBottomSheet<Profile>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) =>
-          _EditProfileModal(profile: _profile!, service: _service),
+          _EditProfileModal(profile: profile, service: _service),
     );
     if (updated != null && mounted) {
       setState(() => _profile = updated);
+      context.read<AuthProvider>().updateProfile(updated);
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profile updated successfully')));
     }
@@ -280,23 +340,16 @@ class _ProfileHero extends StatelessWidget {
     return FloatingInsightCard(
       child: Column(
         children: [
-          CircleAvatar(
-            radius: 48,
-            backgroundColor: AppColors.mintGreenExact,
-            backgroundImage: profile.avatarUrl == null
-                ? null
-                : NetworkImage(profile.avatarUrl!),
-            child: profile.avatarUrl == null
-                ? const Icon(AppIcons.profile,
-                    size: 48, color: AppColors.primaryGreen)
-                : null,
-          ),
+          _ProfileAvatar(avatarUrl: profile.avatarUrl, size: 96),
           const SizedBox(height: 14),
-          Text(profile.nickname ?? 'Anonymous Friend',
+          Text(_displayName(profile),
               style:
                   const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Text(profile.fullName ?? 'PSYCHAM member',
+          Text(
+              profile.fullName?.trim().isNotEmpty == true
+                  ? profile.fullName!
+                  : profile.email,
               style: TextStyle(
                   color: dark ? AppColors.darkMutedText : AppColors.textMuted,
                   fontWeight: FontWeight.w700)),
@@ -308,6 +361,16 @@ class _ProfileHero extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _displayName(Profile profile) {
+    if (profile.nickname?.trim().isNotEmpty == true) {
+      return profile.nickname!.trim();
+    }
+    if (profile.fullName?.trim().isNotEmpty == true) {
+      return profile.fullName!.trim();
+    }
+    return profile.email.split('@').first;
   }
 }
 
@@ -338,6 +401,49 @@ class _InfoRow extends StatelessWidget {
           style: TextStyle(
               color: dark ? AppColors.darkCreamText : AppColors.deepGreenText,
               fontWeight: FontWeight.w900)),
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.avatarUrl, required this.size});
+
+  final String? avatarUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = avatarUrl?.trim();
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.mintGreenExact,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url == null || url.isEmpty
+          ? _DefaultAvatarIcon(size: size)
+          : Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _DefaultAvatarIcon(size: size),
+            ),
+    );
+  }
+}
+
+class _DefaultAvatarIcon extends StatelessWidget {
+  const _DefaultAvatarIcon({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      AppIcons.profile,
+      size: size * 0.5,
+      color: AppColors.primaryGreen,
     );
   }
 }
@@ -441,7 +547,7 @@ class _ProfileDrawer extends StatelessWidget {
                                   : AppColors.primaryGreen)),
                       const SizedBox(width: 10),
                       Expanded(
-                          child: Text(profile?.nickname ?? 'PSYCHAM',
+                          child: Text(_drawerName(profile),
                               style: TextStyle(
                                   color: dark
                                       ? AppColors.darkCreamText
@@ -490,6 +596,17 @@ class _ProfileDrawer extends StatelessWidget {
       ],
     );
   }
+}
+
+String _drawerName(Profile? profile) {
+  if (profile == null) return 'PSYCHAM';
+  if (profile.nickname?.trim().isNotEmpty == true) {
+    return profile.nickname!.trim();
+  }
+  if (profile.fullName?.trim().isNotEmpty == true) {
+    return profile.fullName!.trim();
+  }
+  return profile.email.split('@').first;
 }
 
 class _DrawerItem extends StatelessWidget {
@@ -565,48 +682,68 @@ class _EditProfileModalState extends State<_EditProfileModal> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          22, 8, 22, 22 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('Edit Profile Info',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: _pickAvatar,
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: AppColors.mintGreenExact,
-              backgroundImage: _avatar == null ? null : FileImage(_avatar!),
-              child: _avatar == null
-                  ? const Icon(Icons.camera_alt_rounded,
-                      color: AppColors.primaryGreen)
-                  : null,
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            22, 8, 22, 22 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Edit Profile Info',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: _pickAvatar,
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  _EditableAvatarPreview(
+                    file: _avatar,
+                    avatarUrl: widget.profile.avatarUrl,
+                  ),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGreen,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.lightCream, width: 2),
+                    ),
+                    child: const Icon(Icons.camera_alt_rounded,
+                        color: AppColors.lightCream, size: 17),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-              controller: _nickname,
-              decoration: const InputDecoration(labelText: 'Nickname')),
-          const SizedBox(height: 10),
-          TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Phone Number')),
-          if (_error != null) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'JPG, PNG, or WEBP. Maximum 5MB.',
+              style: TextStyle(
+                  color: AppColors.textMuted, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+                controller: _nickname,
+                decoration: const InputDecoration(labelText: 'Nickname')),
             const SizedBox(height: 10),
-            Text(_error!,
-                style: const TextStyle(
-                    color: AppColors.crisisRed, fontWeight: FontWeight.w800)),
+            TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone Number')),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!,
+                  style: const TextStyle(
+                      color: AppColors.crisisRed, fontWeight: FontWeight.w800)),
+            ],
+            const SizedBox(height: 16),
+            AppPrimaryButton(
+                label: _saving ? 'Saving...' : 'Save changes',
+                icon: AppIcons.success,
+                onPressed: _saving ? null : _save),
           ],
-          const SizedBox(height: 16),
-          AppPrimaryButton(
-              label: _saving ? 'Saving...' : 'Save changes',
-              icon: AppIcons.success,
-              onPressed: _saving ? null : _save),
-        ],
+        ),
       ),
     );
   }
@@ -617,11 +754,11 @@ class _EditProfileModalState extends State<_EditProfileModal> {
     final file = File(image.path);
     final extension = image.path.split('.').last.toLowerCase();
     if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
-      setState(() => _error = 'Unsupported file type. Please upload an image.');
+      setState(() => _error = 'Please choose a JPG, PNG, or WEBP image.');
       return;
     }
     if (await file.length() > 5 * 1024 * 1024) {
-      setState(() => _error = 'File too large. Maximum upload size is 5MB.');
+      setState(() => _error = 'Image must be less than 5MB.');
       return;
     }
     setState(() {
@@ -631,25 +768,57 @@ class _EditProfileModalState extends State<_EditProfileModal> {
   }
 
   Future<void> _save() async {
-    if (_phone.text.trim().isEmpty && widget.profile.phone != null) {
-      setState(() => _error = 'Phone number cannot be empty if entered.');
-      return;
-    }
     setState(() => _saving = true);
     try {
       final updated = await widget.service.updateProfile(
         nickname: _nickname.text.trim().isEmpty
-            ? 'Anonymous Friend'
+            ? widget.profile.email.split('@').first
             : _nickname.text.trim(),
         phone: _phone.text.trim(),
         avatarFile: _avatar,
       );
       if (mounted) Navigator.of(context).pop(updated);
     } catch (error) {
-      setState(() => _error = error.toString());
+      setState(() => _error = friendlyError(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+class _EditableAvatarPreview extends StatelessWidget {
+  const _EditableAvatarPreview({required this.file, required this.avatarUrl});
+
+  final File? file;
+  final String? avatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 88.0;
+    final url = avatarUrl?.trim();
+    Widget child;
+    if (file != null) {
+      child = Image.file(file!, fit: BoxFit.cover);
+    } else if (url != null && url.isNotEmpty) {
+      child = Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const _DefaultAvatarIcon(size: size),
+      );
+    } else {
+      child = const _DefaultAvatarIcon(size: size);
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: AppColors.mintGreenExact,
+        shape: BoxShape.circle,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
   }
 }
 

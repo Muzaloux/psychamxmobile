@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/booking.dart';
 import '../models/professional.dart';
+import '../core/errors/friendly_error.dart';
 import '../services/supabase_service.dart';
 
 class Booking {
@@ -134,7 +135,8 @@ class BookingProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (error) {
-      _error = error.toString().replaceFirst('Bad state: ', '');
+      _error =
+          friendlyError(error, fallback: 'Something went wrong. Try again.');
       _latestBooking = _latestBooking == null
           ? null
           : Booking(
@@ -165,7 +167,7 @@ class BookingProvider extends ChangeNotifier {
         ..addAll(rows);
       _error = null;
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     } finally {
       _loading = false;
       notifyListeners();
@@ -181,7 +183,7 @@ class BookingProvider extends ChangeNotifier {
       _sessions.insert(0, booking);
       _error = null;
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     }
     notifyListeners();
   }
@@ -211,7 +213,7 @@ class BookingProvider extends ChangeNotifier {
       }
       _error = null;
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     }
   }
 

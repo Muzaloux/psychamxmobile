@@ -129,7 +129,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
               ],
             ),
           ),
-          _CrisisStrip(onProfessional: () => context.go('/professionals')),
+          if (chat.crisisDetected)
+            _CrisisStrip(onProfessional: () => context.go('/professionals')),
           SafeArea(
             top: false,
             child: Padding(

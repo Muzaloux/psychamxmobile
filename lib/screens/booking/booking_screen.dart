@@ -55,9 +55,12 @@ class _BookingScreenState extends State<BookingScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError && snapshot.data == null) {
-            return Center(
-                child: Text(snapshot.error.toString(),
-                    textAlign: TextAlign.center));
+            return const Center(
+              child: Text(
+                'We couldn’t load this right now. Please try again.',
+                textAlign: TextAlign.center,
+              ),
+            );
           }
           final professional = snapshot.data!;
           _sessionType ??= professional.sessionTypes.first;

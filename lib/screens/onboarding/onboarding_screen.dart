@@ -136,7 +136,7 @@ class OnboardingScreen extends StatelessWidget {
                       AppPrimaryButton(
                           label: 'Enter my safe space',
                           dark: true,
-                          onPressed: () => context.go('/home')),
+                          onPressed: () => context.go('/role')),
                       const SizedBox(height: 10),
                       Center(
                         child: TextButton(

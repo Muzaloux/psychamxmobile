@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/mood_log.dart';
+import '../core/errors/friendly_error.dart';
 import '../services/supabase_service.dart';
 
 class MoodProvider extends ChangeNotifier {
@@ -36,7 +37,7 @@ class MoodProvider extends ChangeNotifier {
         ..clear()
         ..addAll(logs);
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     } finally {
       _loading = false;
       notifyListeners();
@@ -55,7 +56,7 @@ class MoodProvider extends ChangeNotifier {
       if (index != -1) _history[index] = saved;
       _error = null;
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     }
     notifyListeners();
   }

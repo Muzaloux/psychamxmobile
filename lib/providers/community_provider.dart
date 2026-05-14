@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/community_post.dart';
 import '../models/community_comment.dart';
 import '../models/report.dart';
 import '../models/user_moderation.dart';
+import '../core/errors/friendly_error.dart';
 import '../services/supabase_service.dart';
 
 enum CommunitySubmitStatus {
@@ -33,8 +36,8 @@ class CommunityProvider extends ChangeNotifier {
   CommunityProvider({SupabaseService? supabaseService})
       : _supabase = supabaseService ?? const SupabaseService();
 
-  static const currentUserId = 'mock-user-001';
-  static const currentUserEmail = 'demo@psycham.app';
+  static const currentUserId = 'local-anonymous-user';
+  static const currentUserEmail = '';
 
   final SupabaseService _supabase;
 
@@ -165,7 +168,7 @@ class CommunityProvider extends ChangeNotifier {
       _moderation[_activeUserId] = moderation;
       _error = null;
     } catch (error) {
-      _error = error.toString();
+      _error = friendlyError(error);
     } finally {
       _loading = false;
       notifyListeners();
@@ -220,8 +223,7 @@ class CommunityProvider extends ChangeNotifier {
     required String content,
     required String moodTag,
     String category = 'Reflection',
-    String? fileUrl,
-    String? fileType,
+    File? imageFile,
   }) async {
     final trimmed = content.trim();
     if (trimmed.isEmpty) {
@@ -242,10 +244,45 @@ class CommunityProvider extends ChangeNotifier {
 
     final flaggedWords = scanSensitiveWords(trimmed);
     final categories = categoriesFor(flaggedWords);
+    String? fileUrl;
+    String? fileType;
+    if (imageFile != null) {
+      if (await imageFile.length() > 5 * 1024 * 1024) {
+        return const CommunitySubmitResult(
+          status: CommunitySubmitStatus.warning,
+          message: 'Image must be less than 5MB.',
+        );
+      }
+      final extension = imageFile.path.split('.').last.toLowerCase();
+      if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        return const CommunitySubmitResult(
+          status: CommunitySubmitStatus.warning,
+          message: 'Please choose a JPG, PNG, or WEBP image.',
+        );
+      }
+      if (_supabase.isConfigured && _supabase.currentUser != null) {
+        try {
+          fileUrl = await _supabase.uploadCommunityImage(imageFile);
+          fileType = 'image';
+        } catch (error) {
+          _error = friendlyError(error);
+          return const CommunitySubmitResult(
+            status: CommunitySubmitStatus.warning,
+            message: 'We couldn’t upload your image. Please try again.',
+          );
+        }
+      } else {
+        fileUrl = imageFile.path;
+        fileType = 'image';
+      }
+    }
 
     if (flaggedWords.isNotEmpty && hasSelfHarmConcern(flaggedWords)) {
       final post = await _createPost(trimmed, moodTag, category,
-          flagged: true, flaggedWords: flaggedWords);
+          flagged: true,
+          flaggedWords: flaggedWords,
+          fileUrl: fileUrl,
+          fileType: fileType);
       _flaggedPosts.insert(0, post);
       notifyListeners();
       return CommunitySubmitResult(
@@ -275,7 +312,10 @@ class CommunityProvider extends ChangeNotifier {
             bannedAt: banned ? DateTime.now() : null,
           );
       final post = await _createPost(trimmed, moodTag, category,
-          flagged: true, flaggedWords: flaggedWords);
+          flagged: true,
+          flaggedWords: flaggedWords,
+          fileUrl: fileUrl,
+          fileType: fileType);
       _flaggedPosts.insert(0, post);
       notifyListeners();
 
@@ -433,7 +473,7 @@ class CommunityProvider extends ChangeNotifier {
       try {
         await _supabase.reportPost(postId, reason);
       } catch (error) {
-        _error = error.toString();
+        _error = friendlyError(error);
         notifyListeners();
       }
     }

@@ -60,8 +60,21 @@ class BookingSessionView {
   }
 }
 
-class MySessionsScreen extends StatelessWidget {
+class MySessionsScreen extends StatefulWidget {
   const MySessionsScreen({super.key});
+
+  @override
+  State<MySessionsScreen> createState() => _MySessionsScreenState();
+}
+
+class _MySessionsScreenState extends State<MySessionsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<BookingProvider>().loadSessions();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,21 +97,6 @@ class MySessionsScreen extends StatelessWidget {
           paymentStatus: latest.paymentStatus,
           bookingReference: latest.bookingReference,
         ),
-      BookingSessionView(
-        id: 'past-1',
-        professionalId: 'cynthia-neba',
-        professionalPhone: '+237670000303',
-        professionalName: 'Ms. Cynthia Neba',
-        specialty: 'Therapist',
-        sessionDate: DateTime(2026, 4, 18),
-        sessionTime: '3:00 PM',
-        sessionType: 'Video Session',
-        status: 'completed',
-        paymentStatus: 'confirmed',
-        recap:
-            'You explored stress triggers and practiced a short grounding exercise. Next step: notice one body signal before overwhelm builds.',
-        nextScheduledDate: DateTime(2026, 5, 2),
-      ),
     ];
     final upcoming = sessions
         .where((s) => s.status != 'completed' && s.status != 'cancelled')
@@ -124,6 +122,30 @@ class MySessionsScreen extends StatelessWidget {
                   height: 1.45,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 20),
+          if (provider.loading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (provider.error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: AppCard(
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'We couldn’t load this right now. Please try again.',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: provider.loadSessions,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const Text('Next Scheduled Session',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),

@@ -24,6 +24,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -139,12 +140,30 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 12),
                           TextField(
                             controller: _passwordController,
-                            obscureText: true,
+                            obscureText: !_showPassword,
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _login(),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Password',
-                              prefixIcon: Icon(Icons.lock_outline_rounded),
+                              prefixIcon:
+                                  const Icon(Icons.lock_outline_rounded),
+                              suffixIcon: IconButton(
+                                tooltip: _showPassword
+                                    ? 'Hide password'
+                                    : 'Show password',
+                                onPressed: () => setState(
+                                    () => _showPassword = !_showPassword),
+                                icon: Icon(_showPassword
+                                    ? Icons.visibility_off_rounded
+                                    : Icons.visibility_rounded),
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => context.go('/forgot-password'),
+                              child: const Text('Forgot password?'),
                             ),
                           ),
                           if (_error != null) ...[
@@ -218,10 +237,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty) {
-      setState(() => _error = 'Enter your email to continue.');
+    if (!email.contains('@')) {
+      setState(() => _error = 'Enter a valid email address.');
       return;
     }
+    setState(() => _error = null);
     final auth = context.read<AuthProvider>();
     final success = await auth.loginWithEmail(
       email,

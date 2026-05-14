@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../screens/auth/login_screen.dart';
+import '../screens/auth/forgot_password_screen.dart';
+import '../screens/auth/reset_password_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/booking/booking_confirmation_screen.dart';
 import '../screens/booking/booking_screen.dart';
 import '../screens/chat/ai_chat_screen.dart';
-import '../screens/community/admin_moderation_screen.dart';
 import '../screens/community/community_screen.dart';
 import '../screens/dashboard/user_dashboard_screen.dart';
 import '../screens/feed/article_detail_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/mood/mood_tracker_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
+import '../screens/role/mobile_access_blocked_screen.dart';
 import '../screens/professionals/professional_profile_screen.dart';
 import '../screens/professionals/professionals_screen.dart';
 import '../screens/role/role_select_screen.dart';
@@ -54,14 +56,27 @@ final appRouter = GoRouter(
       builder: (context, state) => const SignupScreen(role: UserRole.user),
     ),
     GoRoute(
+      path: '/forgot-password',
+      builder: (context, state) => const ForgotPasswordScreen(),
+    ),
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
+    GoRoute(
       path: '/auth/professional/login',
       builder: (context, state) =>
-          const LoginScreen(role: UserRole.professional),
+          const MobileAccessBlockedScreen(role: UserRole.professional),
     ),
     GoRoute(
       path: '/auth/professional/signup',
       builder: (context, state) =>
-          const SignupScreen(role: UserRole.professional),
+          const MobileAccessBlockedScreen(role: UserRole.professional),
+    ),
+    GoRoute(
+      path: '/mobile-blocked/admin',
+      builder: (context, state) =>
+          const MobileAccessBlockedScreen(role: UserRole.admin),
     ),
     GoRoute(
         path: '/role', builder: (context, state) => const RoleSelectScreen()),
@@ -169,8 +184,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/admin/community-moderation',
       parentNavigatorKey: _rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          _softPage(state, const AdminModerationScreen()),
+      pageBuilder: (context, state) => _softPage(
+        state,
+        const MobileAccessBlockedScreen(role: UserRole.admin),
+      ),
     ),
   ],
 );

@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +19,10 @@ import '../../widgets/mood_chip.dart';
 import '../../widgets/nature_background.dart';
 import '../../widgets/wellness_icon_tile.dart';
 
+void _communityLog(String message) {
+  if (kDebugMode) debugPrint('[CommunityLifecycle] $message');
+}
+
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
 
@@ -23,11 +31,7 @@ class CommunityScreen extends StatefulWidget {
 }
 
 class _CommunityScreenState extends State<CommunityScreen> {
-  final _controller = TextEditingController();
-  String _moodTag = 'Stressed';
-  String _category = 'Rant';
   String _filter = 'All';
-  CommunitySubmitResult? _lastResult;
 
   static const _moods = [
     ('Stressed', AppIcons.heavy),
@@ -43,14 +47,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _communityLog('CommunityScreen.dispose');
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    _communityLog('CommunityScreen.initState');
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _communityLog('CommunityScreen.postFrame mounted=$mounted');
       if (mounted) context.read<CommunityProvider>().loadCommunity();
       if (mounted) _ensureGuidelinesAccepted();
     });
@@ -119,7 +125,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     return ChoiceChip(
                       label: Text(filter),
                       selected: selected,
-                      onSelected: (_) => setState(() => _filter = filter),
+                      onSelected: (_) {
+                        if (!mounted) return;
+                        _communityLog('CommunityScreen.setState filter');
+                        setState(() => _filter = filter);
+                      },
                     );
                   },
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -186,53 +196,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  Future<void> _submit() async {
-    final community = context.read<CommunityProvider>();
-    final result = await community.submitPost(
-      content: _controller.text,
-      moodTag: _moodTag,
-      category: _category,
-    );
-    if (!mounted) return;
-    setState(() {
-      _lastResult = result;
-      if (result.status == CommunitySubmitStatus.accepted) {
-        _controller.clear();
-      }
-    });
-  }
-
   void _showCreatePost() {
+    _communityLog('CommunityScreen.showCreatePost');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) {
-        final community = context.watch<CommunityProvider>();
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-              18, 8, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
-          child: _ComposerCard(
-            controller: _controller,
-            moodTag: _moodTag,
-            category: _category,
-            categories: _categories,
-            moods: _moods,
-            flaggedWords: community.scanSensitiveWords(_controller.text),
-            result: _lastResult,
-            banned: community.isCurrentUserBanned,
-            violationCount: community.currentUserModeration.violationCount,
-            onMoodSelected: (value) => setState(() => _moodTag = value),
-            onCategorySelected: (value) => setState(() => _category = value),
-            onChanged: () => setState(() {}),
-            onSubmit: () async {
-              await _submit();
-              if (!context.mounted) return;
-              if (_lastResult?.status == CommunitySubmitStatus.accepted) {
-                Navigator.of(context).pop();
-              }
-            },
-          ),
+        return const _CommunityComposerSheet(
+          moods: _moods,
+          categories: _categories,
         );
       },
     );
@@ -298,6 +271,171 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 }
 
+class _CommunityComposerSheet extends StatefulWidget {
+  const _CommunityComposerSheet({
+    required this.moods,
+    required this.categories,
+  });
+
+  final List<(String, IconData)> moods;
+  final List<String> categories;
+
+  @override
+  State<_CommunityComposerSheet> createState() =>
+      _CommunityComposerSheetState();
+}
+
+class _CommunityComposerSheetState extends State<_CommunityComposerSheet> {
+  final _controller = TextEditingController();
+  String _moodTag = 'Stressed';
+  String _category = 'Rant';
+  CommunitySubmitResult? _result;
+  File? _pickedImage;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _communityLog('CommunityComposerSheet.initState controller=$_controller');
+  }
+
+  @override
+  void dispose() {
+    _communityLog('CommunityComposerSheet.dispose controller=$_controller');
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final community = context.watch<CommunityProvider>();
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.86,
+      minChildSize: 0.45,
+      maxChildSize: 0.94,
+      builder: (context, scrollController) {
+        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+        final safeBottom = MediaQuery.paddingOf(context).bottom;
+        return SafeArea(
+          top: false,
+          child: ListView(
+            controller: scrollController,
+            padding:
+                EdgeInsets.fromLTRB(18, 8, 18, bottomInset + safeBottom + 120),
+            children: [
+              _ComposerCard(
+                controller: _controller,
+                moodTag: _moodTag,
+                category: _category,
+                categories: widget.categories,
+                moods: widget.moods,
+                flaggedWords: community.scanSensitiveWords(_controller.text),
+                result: _result,
+                pickedImage: _pickedImage,
+                banned: community.isCurrentUserBanned,
+                violationCount: community.currentUserModeration.violationCount,
+                submitting: _submitting,
+                onMoodSelected: (value) {
+                  if (!mounted) return;
+                  _communityLog('CommunityComposerSheet.setState mood');
+                  setState(() => _moodTag = value);
+                },
+                onCategorySelected: (value) {
+                  if (!mounted) return;
+                  _communityLog('CommunityComposerSheet.setState category');
+                  setState(() => _category = value);
+                },
+                onChanged: () {
+                  if (!mounted) return;
+                  setState(() {});
+                },
+                onPickImage: _pickUploadImage,
+                onRemoveImage: () {
+                  if (!mounted) return;
+                  _communityLog('CommunityComposerSheet.setState removeImage');
+                  setState(() => _pickedImage = null);
+                },
+                onSubmit: _submit,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickUploadImage() async {
+    _communityLog('CommunityComposerSheet.pickImage start mounted=$mounted');
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (!mounted) {
+      _communityLog('CommunityComposerSheet.pickImage abandoned after dispose');
+      return;
+    }
+    if (image == null) return;
+    final file = File(image.path);
+    final extension = image.path.split('.').last.toLowerCase();
+    if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+      _communityLog('CommunityComposerSheet.setState unsupportedImage');
+      setState(() {
+        _result = const CommunitySubmitResult(
+          status: CommunitySubmitStatus.warning,
+          message: 'Please choose a JPG, PNG, or WEBP image.',
+        );
+      });
+      return;
+    }
+    if (await file.length() > 5 * 1024 * 1024) {
+      if (!mounted) return;
+      _communityLog('CommunityComposerSheet.setState imageTooLarge');
+      setState(() {
+        _result = const CommunitySubmitResult(
+          status: CommunitySubmitStatus.warning,
+          message: 'Image must be less than 5MB.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    _communityLog('CommunityComposerSheet.setState imageSelected');
+    setState(() {
+      _pickedImage = file;
+      _result = null;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    _communityLog('CommunityComposerSheet.submit start mounted=$mounted');
+    setState(() => _submitting = true);
+    final community = context.read<CommunityProvider>();
+    final result = await community.submitPost(
+      content: _controller.text,
+      moodTag: _moodTag,
+      category: _category,
+      imageFile: _pickedImage,
+    );
+    if (!mounted) {
+      _communityLog('CommunityComposerSheet.submit abandoned after dispose');
+      return;
+    }
+    _communityLog('CommunityComposerSheet.setState submitResult');
+    setState(() {
+      _result = result;
+      _submitting = false;
+      if (result.status == CommunitySubmitStatus.accepted) {
+        _controller.clear();
+        _pickedImage = null;
+        _moodTag = 'Stressed';
+        _category = 'Rant';
+      }
+    });
+    if (result.status == CommunitySubmitStatus.accepted && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+}
+
 class _ComposerCard extends StatelessWidget {
   const _ComposerCard({
     required this.controller,
@@ -307,11 +445,15 @@ class _ComposerCard extends StatelessWidget {
     required this.moods,
     required this.flaggedWords,
     required this.result,
+    required this.pickedImage,
     required this.banned,
     required this.violationCount,
+    required this.submitting,
     required this.onMoodSelected,
     required this.onCategorySelected,
     required this.onChanged,
+    required this.onPickImage,
+    required this.onRemoveImage,
     required this.onSubmit,
   });
 
@@ -322,11 +464,15 @@ class _ComposerCard extends StatelessWidget {
   final List<(String, IconData)> moods;
   final List<String> flaggedWords;
   final CommunitySubmitResult? result;
+  final File? pickedImage;
   final bool banned;
   final int violationCount;
+  final bool submitting;
   final ValueChanged<String> onMoodSelected;
   final ValueChanged<String> onCategorySelected;
   final VoidCallback onChanged;
+  final VoidCallback onPickImage;
+  final VoidCallback onRemoveImage;
   final VoidCallback onSubmit;
 
   @override
@@ -380,6 +526,18 @@ class _ComposerCard extends StatelessWidget {
                 text: controller.text, flaggedWords: flaggedWords),
           ],
           const SizedBox(height: 14),
+          if (pickedImage == null)
+            OutlinedButton.icon(
+              onPressed: banned ? null : onPickImage,
+              icon: const Icon(Icons.image_rounded),
+              label: const Text('Add image'),
+            )
+          else
+            _SelectedImagePreview(
+              file: pickedImage!,
+              onRemove: onRemoveImage,
+            ),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -410,14 +568,98 @@ class _ComposerCard extends StatelessWidget {
           ],
           const SizedBox(height: 16),
           AppPrimaryButton(
-            label: banned ? 'Account suspended' : 'Share Anonymously',
+            label: banned
+                ? 'Account suspended'
+                : submitting
+                    ? 'Sharing...'
+                    : 'Share Anonymously',
             icon: banned ? AppIcons.blocked : AppIcons.care,
-            onPressed: banned ? null : onSubmit,
+            onPressed: banned || submitting ? null : onSubmit,
           ),
+          const SizedBox(height: 18),
         ],
       ),
     );
   }
+}
+
+class _SelectedImagePreview extends StatelessWidget {
+  const _SelectedImagePreview({required this.file, required this.onRemove});
+
+  final File file;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(maxHeight: 210),
+          decoration: BoxDecoration(
+            color: dark ? AppColors.darkElevated : AppColors.lightCream,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.2 : 0.08),
+                blurRadius: 18,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.file(
+                  file,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: AppColors.mintGreenExact,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.image_not_supported_rounded,
+                        color: AppColors.primaryGreen, size: 34),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: AppColors.deepGreenText.withValues(alpha: 0.82),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Remove image',
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.close_rounded,
+                        color: AppColors.lightCream),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${_formatFileSize(file)} selected. Maximum upload size: 5MB',
+          style: TextStyle(
+            color: dark ? AppColors.darkMutedText : AppColors.textMuted,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatFileSize(File file) {
+  final bytes = file.lengthSync();
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / 1024).ceil()} KB';
 }
 
 class _SensitivePreview extends StatelessWidget {
@@ -488,52 +730,61 @@ class _WarningBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: crisis
-            ? AppColors.deepGreenText
-            : AppColors.crisisRed.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(22),
+        color: crisis ? AppColors.deepGreenText : const Color(0xFFFFF2EE),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
             color: crisis
                 ? AppColors.deepGreenText
-                : AppColors.crisisRed.withValues(alpha: 0.22)),
+                : AppColors.crisisRed.withValues(alpha: 0.2)),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(crisis ? AppIcons.support : AppIcons.warning,
-                  color: crisis ? AppColors.lightCream : AppColors.crisisRed),
-              const SizedBox(width: 8),
-              Text(
-                crisis ? 'You Are Not Alone' : 'Community safety warning',
-                style: TextStyle(
-                    color:
-                        crisis ? AppColors.lightCream : AppColors.deepGreenText,
-                    fontWeight: FontWeight.w900),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(crisis ? AppIcons.support : AppIcons.warning,
+                size: 20,
+                color: crisis ? AppColors.lightCream : AppColors.crisisRed),
           ),
-          const SizedBox(height: 8),
-          Text(
-            result.message,
-            style: TextStyle(
-                color: crisis ? AppColors.lightCream : AppColors.deepGreenText,
-                height: 1.35,
-                fontWeight: FontWeight.w700),
-          ),
-          if (result.flaggedWords.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Flagged: ${result.flaggedWords.join(', ')}',
-              style: TextStyle(
-                  color:
-                      crisis ? AppColors.mintGreenExact : AppColors.crisisRed,
-                  fontWeight: FontWeight.w800),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  crisis ? 'You Are Not Alone' : 'Community safety warning',
+                  style: TextStyle(
+                      color: crisis
+                          ? AppColors.lightCream
+                          : AppColors.deepGreenText,
+                      fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  result.message,
+                  style: TextStyle(
+                      color: crisis
+                          ? AppColors.lightCream
+                          : AppColors.deepGreenText,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700),
+                ),
+                if (result.flaggedWords.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Flagged: ${result.flaggedWords.join(', ')}',
+                    style: TextStyle(
+                        color: crisis
+                            ? AppColors.mintGreenExact
+                            : AppColors.crisisRed,
+                        fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -804,13 +1055,21 @@ class _PostAttachmentPreview extends StatelessWidget {
       final image = fileUrl.startsWith('assets/')
           ? Image.asset(fileUrl,
               width: double.infinity, height: 152, fit: BoxFit.cover)
-          : Image.network(
-              fileUrl,
-              width: double.infinity,
-              height: 152,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const _AttachmentFallback(),
-            );
+          : fileUrl.startsWith('http')
+              ? Image.network(
+                  fileUrl,
+                  width: double.infinity,
+                  height: 152,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const _AttachmentFallback(),
+                )
+              : Image.file(
+                  File(fileUrl),
+                  width: double.infinity,
+                  height: 152,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const _AttachmentFallback(),
+                );
 
       return ClipRRect(
         borderRadius: BorderRadius.circular(22),

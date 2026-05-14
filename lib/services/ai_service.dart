@@ -43,24 +43,35 @@ class AiService {
     List<ChatMessage> recentHistory = const [],
   }) async {
     if (SupabaseConfig.isConfigured) {
-      final response = await Supabase.instance.client.functions.invoke(
-        'ai-chat',
-        body: {
-          'message': message,
-          'messageCount': messageCount,
-          'history': recentHistory
-              .map((chat) => {
-                    'role':
-                        chat.sender == ChatSender.user ? 'user' : 'assistant',
-                    'content': chat.text,
-                  })
-              .toList(),
-        },
-      );
-      final data = response.data;
-      if (data is Map<String, dynamic>) return AiResponse.fromMap(data);
-      if (data is Map) {
-        return AiResponse.fromMap(Map<String, dynamic>.from(data));
+      try {
+        final response = await Supabase.instance.client.functions.invoke(
+          'ai-chat',
+          body: {
+            'message': message,
+            'messageCount': messageCount,
+            'history': recentHistory
+                .map((chat) => {
+                      'role':
+                          chat.sender == ChatSender.user ? 'user' : 'assistant',
+                      'content': chat.text,
+                    })
+                .toList(),
+          },
+        );
+        final data = response.data;
+        if (data is Map<String, dynamic>) return AiResponse.fromMap(data);
+        if (data is Map) {
+          return AiResponse.fromMap(Map<String, dynamic>.from(data));
+        }
+      } catch (_) {
+        return const AiResponse(
+          reply:
+              'Something got in the way, but I am still here. Please check your connection and try again.',
+          urgency: 'low',
+          crisisDetected: false,
+          recommendedProfessional: null,
+          mode: 'fallback',
+        );
       }
     }
 

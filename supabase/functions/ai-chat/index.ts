@@ -95,7 +95,13 @@ Deno.serve(async (req) => {
       mode: "chat",
     });
   } catch (error) {
-    return json({ error: String(error) }, 500);
+    return json({
+      reply: "I am here with you. Something got in the way, but you can try again in a moment.",
+      urgency: "low",
+      crisisDetected: false,
+      recommendedProfessional: null,
+      mode: "fallback",
+    });
   }
 });
 

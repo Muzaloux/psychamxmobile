@@ -29,6 +29,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final _specialtyController = TextEditingController();
   final _phoneController = TextEditingController();
   final _locationController = TextEditingController();
+  bool _showPassword = false;
+  bool _showConfirmPassword = false;
   String? _error;
   String? _success;
 
@@ -143,22 +145,45 @@ class _SignupScreenState extends State<SignupScreen> {
                           const SizedBox(height: 12),
                           TextField(
                             controller: _passwordController,
-                            obscureText: true,
+                            obscureText: !_showPassword,
                             textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                                 labelText: 'Password',
-                                prefixIcon: Icon(Icons.lock_outline_rounded)),
+                                prefixIcon:
+                                    const Icon(Icons.lock_outline_rounded),
+                                suffixIcon: IconButton(
+                                  tooltip: _showPassword
+                                      ? 'Hide password'
+                                      : 'Show password',
+                                  onPressed: () => setState(
+                                      () => _showPassword = !_showPassword),
+                                  icon: Icon(_showPassword
+                                      ? Icons.visibility_off_rounded
+                                      : Icons.visibility_rounded),
+                                )),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _confirmPasswordController,
-                            obscureText: true,
+                            obscureText: !_showConfirmPassword,
                             textInputAction: isProfessional
                                 ? TextInputAction.next
                                 : TextInputAction.done,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                                 labelText: 'Confirm password',
-                                prefixIcon: Icon(Icons.lock_reset_rounded)),
+                                prefixIcon:
+                                    const Icon(Icons.lock_reset_rounded),
+                                suffixIcon: IconButton(
+                                  tooltip: _showConfirmPassword
+                                      ? 'Hide password'
+                                      : 'Show password',
+                                  onPressed: () => setState(() =>
+                                      _showConfirmPassword =
+                                          !_showConfirmPassword),
+                                  icon: Icon(_showConfirmPassword
+                                      ? Icons.visibility_off_rounded
+                                      : Icons.visibility_rounded),
+                                )),
                           ),
                           if (isProfessional) ...[
                             const SizedBox(height: 12),
@@ -287,6 +312,10 @@ class _SignupScreenState extends State<SignupScreen> {
       setState(() => _error = 'Please add your professional specialty.');
       return;
     }
+    setState(() {
+      _error = null;
+      _success = null;
+    });
     final auth = context.read<AuthProvider>();
     final success = await auth.signUp(
       email: email,

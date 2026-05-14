@@ -11,8 +11,21 @@ import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/mood_selector.dart';
 import '../../widgets/psycham_back_button.dart';
 
-class MoodTrackerScreen extends StatelessWidget {
+class MoodTrackerScreen extends StatefulWidget {
   const MoodTrackerScreen({super.key});
+
+  @override
+  State<MoodTrackerScreen> createState() => _MoodTrackerScreenState();
+}
+
+class _MoodTrackerScreenState extends State<MoodTrackerScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<MoodProvider>().loadHistory();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +90,37 @@ class MoodTrackerScreen extends StatelessWidget {
           const Text('Recent emotional weather',
               style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
+          if (mood.loading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (mood.error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: FloatingInsightCard(
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'We couldn’t load this right now. Please try again.',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: mood.loadHistory,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (mood.history.isEmpty && !mood.loading)
+            const FloatingInsightCard(
+              child: Text(
+                'No mood check-ins yet. Your first one can be as simple as choosing what feels closest.',
+              ),
+            ),
           ...mood.history.map(
             (entry) => Padding(
               padding: const EdgeInsets.only(bottom: 12),

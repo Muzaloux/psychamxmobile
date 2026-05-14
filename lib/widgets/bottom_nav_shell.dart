@@ -56,6 +56,7 @@ class _BottomNavShellState extends State<BottomNavShell> {
   }
 
   void _setNavVisible(bool visible) {
+    if (!mounted) return;
     if (_navVisible == visible) return;
     setState(() => _navVisible = visible);
   }

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_icons.dart';
 import '../../core/theme/app_colors.dart';
+import '../../models/profile.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/mood_provider.dart';
 import '../../services/article_service.dart';
 import '../../widgets/article_image.dart';
@@ -13,12 +15,28 @@ import '../../widgets/gradient_scaffold.dart';
 import '../../widgets/mood_selector.dart';
 import '../feed/mock_feed_posts.dart';
 
-class UserDashboardScreen extends StatelessWidget {
+class UserDashboardScreen extends StatefulWidget {
   const UserDashboardScreen({super.key});
+
+  @override
+  State<UserDashboardScreen> createState() => _UserDashboardScreenState();
+}
+
+class _UserDashboardScreenState extends State<UserDashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AuthProvider>().refreshProfile();
+      context.read<MoodProvider>().loadHistory();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final mood = context.watch<MoodProvider>();
+    final profile = context.watch<AuthProvider>().profile;
     final article = const ArticleService().listArticles().first;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final mutedColor = dark ? AppColors.darkMutedText : AppColors.textMuted;
@@ -42,9 +60,9 @@ class UserDashboardScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 4, 22, 172),
         children: [
-          const Text(
-            'How are you feeling today?',
-            style: TextStyle(
+          Text(
+            _dashboardGreeting(profile),
+            style: const TextStyle(
                 fontSize: 38, height: 1.06, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
@@ -199,6 +217,16 @@ class UserDashboardScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _dashboardGreeting(Profile? profile) {
+    final name = profile?.nickname?.trim().isNotEmpty == true
+        ? profile!.nickname!.trim()
+        : profile?.fullName?.trim().isNotEmpty == true
+            ? profile!.fullName!.trim()
+            : null;
+    if (name == null) return 'How are you feeling today?';
+    return 'How are you feeling today, $name?';
   }
 }
 

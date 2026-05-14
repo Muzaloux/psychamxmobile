@@ -35,23 +35,39 @@ class ChatProvider extends ChangeNotifier {
     );
     notifyListeners();
 
-    if (hasReachedLimit) return;
+    if (hasReachedLimit) {
+      _recommendedProfessional ??= 'Counsellor';
+      notifyListeners();
+      return;
+    }
 
     _isTyping = true;
     notifyListeners();
 
-    final response = await _aiService.sendMessage(trimmed,
-        messageCount: _aiReplies, recentHistory: _messages);
-    _isTyping = false;
-    _aiReplies += 1;
-    _recommendedProfessional = response.recommendedProfessional;
-    _crisisDetected = response.crisisDetected;
-    _messages.add(
-      ChatMessage(
-          text: response.reply,
+    try {
+      final response = await _aiService.sendMessage(trimmed,
+          messageCount: _aiReplies, recentHistory: _messages);
+      _aiReplies += 1;
+      _recommendedProfessional = response.recommendedProfessional;
+      _crisisDetected = response.crisisDetected;
+      _messages.add(
+        ChatMessage(
+            text: response.reply,
+            sender: ChatSender.ai,
+            createdAt: DateTime.now()),
+      );
+    } catch (_) {
+      _messages.add(
+        ChatMessage(
+          text:
+              'Something got in the way, but I am still here. Please check your connection and try again.',
           sender: ChatSender.ai,
-          createdAt: DateTime.now()),
-    );
+          createdAt: DateTime.now(),
+        ),
+      );
+    } finally {
+      _isTyping = false;
+    }
     notifyListeners();
   }
 }

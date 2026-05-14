@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/config/supabase_config.dart';
+import '../core/errors/friendly_error.dart';
 import '../models/profile.dart';
 import '../services/supabase_service.dart';
 
@@ -30,7 +31,7 @@ class AuthProvider extends ChangeNotifier {
       _bannedEmails[email.toLowerCase()] ?? false;
 
   void continueAsUser() {
-    if (isEmailBanned(_email ?? 'demo@psycham.app')) {
+    if (_email != null && isEmailBanned(_email!)) {
       _error =
           'Your account has been suspended due to repeated community safety violations.';
       notifyListeners();
@@ -60,26 +61,25 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
-    if (_supabase.isConfigured && password != null && password.isNotEmpty) {
-      return _runAuth(() async {
-        final profile =
-            await _supabase.signIn(email: normalized, password: password);
-        await _ensureSelectedRole(profile, selectedRole);
-        _setProfile(profile);
-        return true;
-      });
-    }
-
-    if (selectedRole == UserRole.professional) {
-      _error = 'Professional accounts are managed on the web dashboard.';
+    if (!_supabase.isConfigured) {
+      _error = SupabaseConfig.missingConfigMessage;
       notifyListeners();
       return false;
     }
 
-    _email = normalized;
-    _role = selectedRole;
-    notifyListeners();
-    return true;
+    if (password == null || password.isEmpty) {
+      _error = 'Enter your password to continue.';
+      notifyListeners();
+      return false;
+    }
+
+    return _runAuth(() async {
+      final profile =
+          await _supabase.signIn(email: normalized, password: password);
+      await _ensureSelectedRole(profile, selectedRole);
+      _setProfile(profile);
+      return true;
+    });
   }
 
   Future<bool> signUp({
@@ -92,16 +92,9 @@ class AuthProvider extends ChangeNotifier {
     String? location,
   }) async {
     if (!_supabase.isConfigured) {
-      if (role == UserRole.professional) {
-        _error =
-            'Connect Supabase before creating professional accounts, or use the web dashboard.';
-        notifyListeners();
-        return false;
-      }
-      _email = email.toLowerCase();
-      _role = role;
+      _error = SupabaseConfig.missingConfigMessage;
       notifyListeners();
-      return true;
+      return false;
     }
 
     return _runAuth(() async {
@@ -129,6 +122,66 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  Future<bool> sendPasswordResetEmail(String email) async {
+    if (!_supabase.isConfigured) {
+      _error = SupabaseConfig.missingConfigMessage;
+      notifyListeners();
+      return false;
+    }
+    final normalized = email.trim().toLowerCase();
+    if (!normalized.contains('@')) {
+      _error = 'Enter a valid email address.';
+      notifyListeners();
+      return false;
+    }
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _supabase.sendPasswordResetEmail(normalized);
+      return true;
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('PSYCHAM password reset email error: $error');
+      }
+      _error = _cleanAuthError(error);
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updatePassword(String password) async {
+    if (!_supabase.isConfigured) {
+      _error = SupabaseConfig.missingConfigMessage;
+      notifyListeners();
+      return false;
+    }
+    if (password.length < 6) {
+      _error = 'Use a password with at least 6 characters.';
+      notifyListeners();
+      return false;
+    }
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _supabase.updatePassword(password);
+      await refreshProfile();
+      return true;
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('PSYCHAM password update error: $error');
+      }
+      _error = _cleanAuthError(error);
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> restoreSession() async {
     if (!_supabase.isConfigured) return;
     _loading = true;
@@ -148,6 +201,36 @@ class AuthProvider extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> refreshProfile() async {
+    if (!_supabase.isConfigured) {
+      _error = SupabaseConfig.missingConfigMessage;
+      notifyListeners();
+      return false;
+    }
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final profile = await _supabase.requireCurrentProfile();
+      await _ensureMobileUser(profile);
+      _setProfile(profile, notify: false);
+      return true;
+    } catch (error) {
+      _profile = null;
+      _email = null;
+      _role = null;
+      _error = _cleanAuthError(error);
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  void updateProfile(Profile profile) {
+    _setProfile(profile);
   }
 
   Future<void> signOut() async {
@@ -187,11 +270,11 @@ class AuthProvider extends ChangeNotifier {
         profile.role == AppUserRole.professional) {
       if (_supabase.isConfigured) await _supabase.signOut();
       throw StateError(
-          'This account is registered as a professional. Please use Professional Login.');
+          'Professional accounts are managed on the web dashboard.');
     }
     if (selectedRole == UserRole.user && profile.role == AppUserRole.admin) {
       if (_supabase.isConfigured) await _supabase.signOut();
-      throw StateError('Please use the admin dashboard.');
+      throw StateError('Admin access is managed on the web dashboard.');
     }
 
     if (selectedRole == UserRole.professional &&
@@ -209,7 +292,7 @@ class AuthProvider extends ChangeNotifier {
     if (selectedRole == UserRole.professional &&
         profile.role == AppUserRole.admin) {
       if (_supabase.isConfigured) await _supabase.signOut();
-      throw StateError('Please use the admin dashboard.');
+      throw StateError('Admin access is managed on the web dashboard.');
     }
 
     if (profile.role == AppUserRole.professional) {
@@ -219,7 +302,7 @@ class AuthProvider extends ChangeNotifier {
     }
     if (profile.role == AppUserRole.admin) {
       if (_supabase.isConfigured) await _supabase.signOut();
-      throw StateError('Please use the admin dashboard.');
+      throw StateError('Admin access is managed on the web dashboard.');
     }
   }
 
@@ -230,6 +313,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       return await task();
     } catch (error) {
+      if (kDebugMode) {
+        debugPrint('PSYCHAM auth error: $error');
+      }
       _profile = null;
       _email = null;
       _role = null;
@@ -261,9 +347,6 @@ class AuthProvider extends ChangeNotifier {
   }
 
   String _cleanAuthError(Object error) {
-    return error
-        .toString()
-        .replaceFirst('Exception: ', '')
-        .replaceFirst('Bad state: ', '');
+    return friendlyError(error, fallback: 'Something went wrong. Try again.');
   }
 }

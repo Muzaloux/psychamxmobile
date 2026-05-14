@@ -20,6 +20,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _breath;
+  Timer? _redirectTimer;
 
   @override
   void initState() {
@@ -28,17 +29,27 @@ class _SplashScreenState extends State<SplashScreen>
         vsync: this, duration: const Duration(milliseconds: 1700))
       ..repeat(reverse: true);
     _breath = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-    Timer(const Duration(milliseconds: 1600), () async {
+    _redirectTimer = Timer(const Duration(milliseconds: 1600), () async {
       if (!mounted) return;
       final auth = context.read<AuthProvider>();
       await auth.restoreSession();
       if (!mounted) return;
-      context.go(auth.profile == null ? '/onboarding' : '/home');
+      final profile = auth.profile;
+      if (profile == null) {
+        context.go('/onboarding');
+      } else if (auth.role == UserRole.user) {
+        context.go('/home');
+      } else if (auth.role == UserRole.professional) {
+        context.go('/auth/professional/login');
+      } else {
+        context.go('/mobile-blocked/admin');
+      }
     });
   }
 
   @override
   void dispose() {
+    _redirectTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

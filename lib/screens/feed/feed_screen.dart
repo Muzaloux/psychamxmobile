@@ -102,8 +102,11 @@ class FeedScreen extends StatelessWidget {
               ],
               if (snapshot.hasError) ...[
                 const SizedBox(height: 14),
-                Text(snapshot.error.toString(),
-                    style: const TextStyle(color: AppColors.crisisRed)),
+                const Text(
+                  'We couldn’t load this right now. Please try again.',
+                  style: TextStyle(
+                      color: AppColors.crisisRed, fontWeight: FontWeight.w800),
+                ),
               ],
               const SizedBox(height: 18),
               ...articles.map(

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/profile.dart';
@@ -13,18 +14,7 @@ class ProfileService {
   final SupabaseService _supabase;
 
   Future<Profile> loadProfile() async {
-    final profile = await _supabase.currentProfile();
-    if (profile != null) return profile;
-    return Profile(
-      id: 'mock-user-001',
-      email: 'demo@psycham.app',
-      role: AppUserRole.user,
-      fullName: 'PSYCHAM Friend',
-      nickname: 'Calm Soul',
-      phone: '+237 600 000 000',
-      isVerified: true,
-      createdAt: DateTime.now().subtract(const Duration(days: 22)),
-    );
+    return _supabase.requireCurrentProfile();
   }
 
   Future<Profile> updateProfile({
@@ -33,16 +23,7 @@ class ProfileService {
     File? avatarFile,
   }) async {
     if (!_supabase.isConfigured || _supabase.currentUser == null) {
-      return Profile(
-        id: 'mock-user-001',
-        email: 'demo@psycham.app',
-        role: AppUserRole.user,
-        fullName: 'PSYCHAM Friend',
-        nickname: nickname,
-        phone: phone,
-        isVerified: true,
-        createdAt: DateTime.now().subtract(const Duration(days: 22)),
-      );
+      throw StateError('Please sign in before continuing.');
     }
 
     final client = Supabase.instance.client;
@@ -50,24 +31,45 @@ class ProfileService {
     String? avatarUrl;
     if (avatarFile != null) {
       final extension = avatarFile.path.split('.').last.toLowerCase();
+      if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        throw StateError('Please choose a JPG, PNG, or WEBP image.');
+      }
+      if (await avatarFile.length() > 5 * 1024 * 1024) {
+        throw StateError('Image must be less than 5MB.');
+      }
       final path =
-          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$extension';
-      await client.storage.from('avatars').upload(path, avatarFile,
-          fileOptions: const FileOptions(upsert: true));
-      avatarUrl = client.storage.from('avatars').getPublicUrl(path);
+          '$userId/profile_avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      try {
+        await client.storage.from('avatars').upload(path, avatarFile,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: _contentTypeForExtension(extension),
+            ));
+        avatarUrl = client.storage.from('avatars').getPublicUrl(path);
+      } catch (error) {
+        _logSupabaseError('Avatar upload failed', error);
+        throw StateError(
+            'We couldn’t upload your image right now. Please try again.');
+      }
     }
     final update = {
-      'nickname': nickname,
-      'phone': phone,
+      'nickname': nickname.trim(),
+      'phone': phone.trim().isEmpty ? null : phone.trim(),
       if (avatarUrl != null) 'avatar_url': avatarUrl,
     };
-    final row = await client
-        .from('profiles')
-        .update(update)
-        .eq('id', userId)
-        .select()
-        .single();
-    return Profile.fromMap(row);
+    try {
+      final row = await client
+          .from('profiles')
+          .update(update)
+          .eq('id', userId)
+          .select()
+          .single();
+      return Profile.fromMap(row);
+    } catch (error) {
+      _logSupabaseError('Profile update failed', error);
+      throw StateError(
+          'We couldn’t save your profile right now. Please try again.');
+    }
   }
 
   Future<void> acceptCommunityGuidelines() async {
@@ -76,5 +78,32 @@ class ProfileService {
         .from('profiles')
         .update({'community_guidelines_accepted': true}).eq(
             'id', _supabase.currentUserId);
+  }
+
+  String _contentTypeForExtension(String extension) {
+    return switch (extension) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'application/octet-stream',
+    };
+  }
+
+  void _logSupabaseError(String label, Object error) {
+    if (!kDebugMode) return;
+    debugPrint('$label: $error');
+    final dynamic dynamicError = error;
+    try {
+      debugPrint('$label message: ${dynamicError.message}');
+    } catch (_) {}
+    try {
+      debugPrint('$label code: ${dynamicError.code}');
+    } catch (_) {}
+    try {
+      debugPrint('$label details: ${dynamicError.details}');
+    } catch (_) {}
+    try {
+      debugPrint('$label hint: ${dynamicError.hint}');
+    } catch (_) {}
   }
 }

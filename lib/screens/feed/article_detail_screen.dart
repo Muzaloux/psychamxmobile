@@ -37,9 +37,12 @@ class ArticleDetailScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError && snapshot.data == null) {
-            return Center(
-                child: Text(snapshot.error.toString(),
-                    textAlign: TextAlign.center));
+            return const Center(
+              child: Text(
+                'We couldn’t load this right now. Please try again.',
+                textAlign: TextAlign.center,
+              ),
+            );
           }
           final article = snapshot.data!;
           return ListView(
